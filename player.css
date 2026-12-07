@@ -1,21 +1,24 @@
 :root,
 [data-theme="obsidian"] {
-  --bg: #121214;
-  --surface: #1b1b1f;
-  --raised: #242429;
-  --well: #0c0c0e;
-  --border: #32323a;
+  --bg: #0f0f11;
+  --surface: #17171a;
+  --raised: #202025;
+  --well: #09090b;
+  --glass: rgba(34, 34, 40, 0.78);
+  --border: #2e2e36;
   --bevel: rgba(255, 255, 255, 0.06);
-  --shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+  --shadow: 0 22px 48px rgba(0, 0, 0, 0.65);
   --text: #f3f1ed;
-  --muted: #a9a6a0;
+  --muted: #a6a39e;
   --primary: #ff3b5c;
   --primary-hover: #e11d48;
   --primary-soft: rgba(255, 59, 92, 0.14);
   --live: #2dd4bf;
   --live-soft: rgba(45, 212, 191, 0.14);
-  --metal: linear-gradient(145deg, #2b2b32, #19191d);
-  --arm-metal: linear-gradient(90deg, #b8bcc4, #7a7f8a);
+  --disc-bg: radial-gradient(circle at center, #2b2c32 0%, #16161a 55%, #0c0c0e 100%);
+  --disc-sheen: conic-gradient(from 0deg, rgba(255,255,255,0.12), transparent 22%, rgba(255,255,255,0.08) 48%, transparent 72%, rgba(255,255,255,0.12));
+  --arm-metal: linear-gradient(90deg, #d0d4dc, #7e8490);
+  --metal: linear-gradient(145deg, #2d2d35, #18181c);
   --mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -23,10 +26,11 @@
   --bg: #d7dade;
   --surface: #e6e8ec;
   --raised: #f2f3f6;
-  --well: #c5c9d0;
+  --well: #c4c8cf;
+  --glass: rgba(242, 243, 246, 0.85);
   --border: #b6bbc4;
   --bevel: rgba(255, 255, 255, 0.85);
-  --shadow: 0 14px 30px rgba(30, 35, 45, 0.14);
+  --shadow: 0 18px 38px rgba(30, 35, 45, 0.16);
   --text: #17181c;
   --muted: #555963;
   --primary: #d92647;
@@ -34,8 +38,10 @@
   --primary-soft: rgba(217, 38, 71, 0.12);
   --live: #0d9488;
   --live-soft: rgba(13, 148, 136, 0.12);
+  --disc-bg: radial-gradient(circle at center, #eceef2 0%, #c8ccd4 58%, #9fa5b0 100%);
+  --disc-sheen: conic-gradient(from 0deg, rgba(255,255,255,0.55), transparent 22%, rgba(255,255,255,0.35) 48%, transparent 72%, rgba(255,255,255,0.55));
+  --arm-metal: linear-gradient(90deg, #f0f2f5, #8e94a0);
   --metal: linear-gradient(145deg, #f7f8fa, #d4d8df);
-  --arm-metal: linear-gradient(90deg, #eceef2, #9aa0aa);
 }
 
 * {
@@ -62,7 +68,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 22px;
+  padding: 11px 22px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   box-shadow: inset 0 1px 0 var(--bevel);
@@ -83,8 +89,8 @@ body {
 }
 
 .brand-led.live {
-  background: var(--primary);
-  box-shadow: 0 0 10px var(--primary);
+  background: var(--live);
+  box-shadow: 0 0 10px var(--live);
 }
 
 .brand-text {
@@ -102,8 +108,8 @@ body {
 
 .brand-model {
   font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.1em;
+  font-size: 11px;
+  letter-spacing: 0.08em;
   color: var(--muted);
 }
 
@@ -120,7 +126,7 @@ body {
   display: flex;
   gap: 8px;
   flex: 1;
-  max-width: 390px;
+  max-width: 380px;
 }
 
 input[type="text"] {
@@ -131,7 +137,6 @@ input[type="text"] {
   background: var(--well);
   color: var(--text);
   font-size: 13px;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.18);
 }
 
 input[type="text"]::placeholder {
@@ -168,6 +173,7 @@ input[type="text"]:focus {
 .btn:focus-visible,
 .hw-btn:focus-visible,
 .hw-play-btn:focus-visible,
+.tonearm-assembly:focus-visible,
 .mini-btn:focus-visible,
 .tab-btn:focus-visible {
   outline: 2px solid var(--primary);
@@ -182,7 +188,6 @@ input[type="text"]:focus {
 .btn-primary {
   background: var(--primary);
   color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .btn-primary:hover {
@@ -193,7 +198,7 @@ input[type="text"]:focus {
   background: var(--raised);
   border-color: var(--border);
   color: var(--text);
-  box-shadow: inset 0 1px 0 var(--bevel), 0 2px 4px rgba(0, 0, 0, 0.15);
+  box-shadow: inset 0 1px 0 var(--bevel);
 }
 
 .btn-hw:hover {
@@ -236,81 +241,71 @@ input[type="text"]:focus {
 .stage-panel {
   display: flex;
   flex-direction: column;
+  align-items: center;
   padding: 20px;
   gap: 16px;
   min-width: 0;
   overflow-y: auto;
 }
 
-/* Turntable Chassis Deck */
-.chassis-deck {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  box-shadow: inset 0 1px 0 var(--bevel), var(--shadow);
-  overflow: hidden;
+.turntable-stage {
   display: flex;
   flex-direction: column;
-}
-
-.chassis-top-strip {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--raised);
+  gap: 14px;
+  width: 100%;
+  max-width: 560px;
 }
 
-.serial-tag {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  color: var(--muted);
+.turntable-stage.hidden,
+.empty-stage.hidden {
+  display: none;
 }
 
-/* Turntable Mechanical Unit */
-.turntable-unit {
+/* Square Matte Turntable Chassis */
+.turntable-chassis {
   position: relative;
+  width: 360px;
+  height: 360px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 var(--bevel), var(--shadow);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 24px;
-  padding: 26px 24px 22px;
 }
 
-/* Platter & Vinyl (Emphasized) */
 .platter-housing {
   position: relative;
-  width: 292px;
-  height: 292px;
+  width: 308px;
+  height: 308px;
   border-radius: 50%;
   background: var(--well);
   border: 2px solid var(--border);
-  box-shadow: inset 0 8px 20px rgba(0, 0, 0, 0.5), 0 6px 18px rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 8px 22px rgba(0, 0, 0, 0.55);
   display: grid;
   place-items: center;
-  flex-shrink: 0;
 }
 
 .strobe-ring {
   position: absolute;
-  inset: 6px;
+  inset: 5px;
   border-radius: 50%;
-  border: 3px dotted rgba(180, 185, 195, 0.5);
+  border: 3px dotted rgba(190, 195, 205, 0.5);
   pointer-events: none;
 }
 
 .vinyl-platter {
   position: relative;
-  width: 266px;
-  height: 266px;
+  width: 282px;
+  height: 282px;
   border-radius: 50%;
-  background: #111113;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  background: var(--disc-bg);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
   display: grid;
   place-items: center;
+  overflow: hidden;
   animation: spin 8s linear infinite;
   animation-play-state: paused;
 }
@@ -319,29 +314,37 @@ input[type="text"]:focus {
   animation-play-state: running;
 }
 
+.vinyl-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--disc-sheen);
+  pointer-events: none;
+}
+
 .vinyl-grooves {
   position: absolute;
   inset: 8px;
   border-radius: 50%;
   background: repeating-radial-gradient(
     circle at center,
-    #16161a 0px,
-    #16161a 2px,
-    #24242b 3px,
-    #141418 4px
+    transparent 0px,
+    transparent 2px,
+    rgba(255, 255, 255, 0.04) 3px,
+    rgba(0, 0, 0, 0.22) 4px
   );
-  opacity: 0.92;
+  pointer-events: none;
 }
 
 .vinyl-center-label {
   position: relative;
   z-index: 2;
-  width: 130px;
-  height: 130px;
+  width: 126px;
+  height: 126px;
   border-radius: 50%;
   overflow: hidden;
-  border: 3px solid #2c2c33;
-  box-shadow: 0 0 0 2px #0a0a0c;
+  border: 3px solid var(--border);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6);
   display: grid;
   place-items: center;
   background: var(--primary);
@@ -360,7 +363,7 @@ input[type="text"]:focus {
   border-radius: 50%;
   background: var(--arm-metal);
   border: 2px solid #121214;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
 }
 
 @keyframes spin {
@@ -368,24 +371,30 @@ input[type="text"]:focus {
   to { transform: rotate(360deg); }
 }
 
-/* Articulated Tonearm */
+/* Interactive S-Curved Tonearm (Bottom-Left) */
 .tonearm-assembly {
-  position: relative;
-  width: 72px;
-  height: 256px;
-  flex-shrink: 0;
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  width: 110px;
+  height: 230px;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  z-index: 10;
 }
 
 .tonearm-base {
   position: absolute;
-  top: 10px;
-  right: 8px;
-  width: 52px;
-  height: 52px;
+  left: 4px;
+  bottom: 4px;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
   background: var(--metal);
   border: 1px solid var(--border);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
   display: grid;
   place-items: center;
 }
@@ -400,22 +409,26 @@ input[type="text"]:focus {
 
 .tonearm-arm {
   position: absolute;
-  top: 32px;
-  right: 30px;
+  left: 27px;
+  bottom: 28px;
   width: 8px;
-  height: 196px;
-  transform-origin: top center;
+  height: 178px;
+  transform-origin: bottom center;
   transform: rotate(2deg);
   transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tonearm-assembly.engaged .tonearm-arm {
-  transform: rotate(26deg);
+  transform: rotate(34deg);
+}
+
+.tonearm-assembly:hover .tonearm-headshell {
+  border-color: var(--primary);
 }
 
 .tonearm-counterweight {
   position: absolute;
-  top: -20px;
+  bottom: -18px;
   left: -6px;
   width: 20px;
   height: 18px;
@@ -426,23 +439,23 @@ input[type="text"]:focus {
 
 .tonearm-tube {
   width: 6px;
-  height: 170px;
+  height: 156px;
   margin: 0 auto;
   border-radius: 3px;
   background: var(--arm-metal);
-  box-shadow: 2px 4px 8px rgba(0, 0, 0, 0.35);
+  box-shadow: 2px 4px 10px rgba(0, 0, 0, 0.45);
 }
 
 .tonearm-headshell {
   position: absolute;
-  bottom: 0;
+  top: -6px;
   left: -5px;
   width: 16px;
-  height: 24px;
+  height: 26px;
   border-radius: 3px;
-  background: #1d1d22;
+  background: #1b1b20;
   border: 1px solid var(--border);
-  transform: rotate(12deg);
+  transform: rotate(16deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -454,31 +467,23 @@ input[type="text"]:focus {
   }
 }
 
-/* Console Readout & Hardware Transport */
-.console-readout {
-  padding: 14px 24px 20px;
-  border-top: 1px solid var(--border);
-  background: var(--raised);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.readout-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 .status-pill {
+  position: absolute;
+  top: 12px;
+  right: 12px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--well);
+  border: 1px solid var(--border);
   font-family: var(--mono);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--muted);
+  z-index: 5;
 }
 
 .status-dot {
@@ -490,6 +495,7 @@ input[type="text"]:focus {
 
 .status-pill.playing {
   color: var(--live);
+  border-color: rgba(45, 212, 191, 0.35);
 }
 
 .status-pill.playing .status-dot {
@@ -497,40 +503,78 @@ input[type="text"]:focus {
   box-shadow: 0 0 8px var(--live);
 }
 
+/* Floating Frosted-Glass Transport Pill */
+.glass-dock {
+  width: 100%;
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 18px;
+  box-shadow: inset 0 1px 0 var(--bevel), 0 12px 30px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dock-meta {
+  min-width: 0;
+  flex: 1;
+}
+
 .np-title {
   margin: 0;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 700;
-  letter-spacing: -0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .np-channel {
-  margin: 0;
+  margin: 2px 0 0;
   font-size: 12px;
   color: var(--muted);
 }
 
-.console-controls-row {
+.progress-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
-.transport-group {
+.time-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 40px;
+}
+
+#seek-bar {
+  flex: 1;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.dock-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 10px;
 }
 
 .hw-btn {
   position: relative;
   width: 40px;
-  height: 38px;
+  height: 36px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -538,7 +582,6 @@ input[type="text"]:focus {
   cursor: pointer;
   display: grid;
   place-items: center;
-  box-shadow: inset 0 1px 0 var(--bevel), 0 2px 5px rgba(0, 0, 0, 0.18);
 }
 
 .hw-btn:hover {
@@ -566,8 +609,8 @@ input[type="text"]:focus {
 }
 
 .hw-play-btn {
-  width: 52px;
-  height: 42px;
+  width: 50px;
+  height: 40px;
   border-radius: 10px;
   border: none;
   background: var(--primary);
@@ -575,48 +618,31 @@ input[type="text"]:focus {
   cursor: pointer;
   display: grid;
   place-items: center;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 16px rgba(255, 59, 92, 0.3);
+  box-shadow: 0 6px 16px rgba(255, 59, 92, 0.3);
 }
 
 .hw-play-btn:hover {
   background: var(--primary-hover);
 }
 
-.shortcuts-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  padding: 9px 24px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-  font-size: 11px;
-  color: var(--muted);
-}
-
-kbd {
-  font-family: var(--mono);
-  background: var(--well);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 1px 6px;
-  font-size: 10px;
-  color: var(--text);
-  margin-right: 4px;
-}
-
 /* Empty Platter */
 .empty-stage {
+  width: 100%;
+  max-width: 560px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 46px 24px;
+  padding: 52px 24px;
 }
 
 .empty-platter {
-  width: 96px;
-  height: 96px;
+  width: 100px;
+  height: 100px;
   border-radius: 50%;
   background: var(--well);
   border: 2px dashed var(--border);
@@ -647,6 +673,8 @@ kbd {
 
 /* Output Tab Routing Card */
 .tabs-card {
+  width: 100%;
+  max-width: 560px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -654,7 +682,6 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  box-shadow: inset 0 1px 0 var(--bevel);
 }
 
 .tabs-card-header {
@@ -688,7 +715,7 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 180px;
+  max-height: 170px;
   overflow-y: auto;
 }
 

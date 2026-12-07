@@ -378,7 +378,149 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             break;
           }
           await chrome.storage.local.set({ ytqPlayerTabId: message.tabId });
+
+          // Ensure content.js is active on already-open tabs and sync live state
+          if (chrome.scripting && chrome.scripting.executeScript) {
+            try {
+              await chrome.scripting.executeScript({
+                target: { tabId: message.tabId },
+                files: ['content.js']
+              });
+            } catch {
+              // Ignore if tab cannot be scripted
+            }
+            try {
+              const results = await chrome.scripting.executeScript({
+                target: { tabId: message.tabId },
+                func: () => {
+                  const v = document.querySelector('video.html5-main-video') || document.querySelector('video');
+                  const u = new URL(window.location.href);
+                  const vid = u.searchParams.get('v') || null;
+                  return {
+                    paused: v ? v.paused : true,
+                    videoId: vid
+                  };
+                }
+              });
+              const info = results && results[0] && results[0].result;
+              if (info) {
+                const state = await getQueueState();
+                const idx = info.videoId ? state.queue.findIndex((t) => t.videoId === info.videoId) : -1;
+                await saveQueueState({
+                  ...state,
+                  isPlaying: !info.paused,
+                  ...(idx !== -1 ? { currentIndex: idx } : {})
+                });
+              }
+            } catch {
+              // Ignore telemetry sync error
+            }
+          }
+
           sendResponse({ ok: true, playerTabId: message.tabId });
+          break;
+        }
+
+        case 'SYNC_PLAY_STATE': {
+          const senderTabId = sender.tab?.id || null;
+          const playerTab = await getPlayerTab();
+          if (!playerTab || senderTabId !== playerTab.id) {
+            sendResponse({ ok: false, reason: 'not_active_player_tab' });
+            break;
+          }
+          const state = await getQueueState();
+          const idx = message.videoId ? state.queue.findIndex((t) => t.videoId === message.videoId) : -1;
+          await saveQueueState({
+            ...state,
+            isPlaying: Boolean(message.isPlaying),
+            ...(idx !== -1 ? { currentIndex: idx } : {})
+          });
+          sendResponse({ ok: true });
+          break;
+        }
+
+        case 'TAB_NAVIGATED': {
+          const senderTabId = sender.tab?.id || null;
+          const playerTab = await getPlayerTab();
+          if (!playerTab || senderTabId !== playerTab.id) {
+            sendResponse({ ok: false });
+            break;
+          }
+          const state = await getQueueState();
+          const idx = message.videoId ? state.queue.findIndex((t) => t.videoId === message.videoId) : -1;
+          if (idx !== -1 && idx !== state.currentIndex) {
+            await saveQueueState({ ...state, currentIndex: idx });
+          }
+          sendResponse({ ok: true });
+          break;
+        }
+
+        case 'GET_PLAYER_TELEMETRY': {
+          const tab = await getPlayerTab();
+          if (!tab) {
+            sendResponse({ ok: false, reason: 'no_player_tab' });
+            break;
+          }
+          if (!chrome.scripting || !chrome.scripting.executeScript) {
+            sendResponse({ ok: false, reason: 'no_scripting' });
+            break;
+          }
+          try {
+            const results = await chrome.scripting.executeScript({
+              target: { tabId: tab.id },
+              func: () => {
+                const v = document.querySelector('video.html5-main-video') || document.querySelector('video');
+                const u = new URL(window.location.href);
+                return {
+                  paused: v ? v.paused : true,
+                  currentTime: v ? v.currentTime : 0,
+                  duration: v && Number.isFinite(v.duration) ? v.duration : 0,
+                  videoId: u.searchParams.get('v') || null
+                };
+              }
+            });
+            const info = results && results[0] && results[0].result;
+            if (info) {
+              const state = await getQueueState();
+              const idx = info.videoId ? state.queue.findIndex((t) => t.videoId === info.videoId) : -1;
+              const nextPlaying = !info.paused;
+              if (state.isPlaying !== nextPlaying || (idx !== -1 && idx !== state.currentIndex)) {
+                await saveQueueState({
+                  ...state,
+                  isPlaying: nextPlaying,
+                  ...(idx !== -1 ? { currentIndex: idx } : {})
+                });
+              }
+              sendResponse({ ok: true, ...info, isPlaying: nextPlaying });
+              break;
+            }
+          } catch {
+            // Ignore script error
+          }
+          sendResponse({ ok: false });
+          break;
+        }
+
+        case 'SEEK_VIDEO': {
+          const tab = await getPlayerTab();
+          if (!tab || !chrome.scripting?.executeScript) {
+            sendResponse({ ok: false });
+            break;
+          }
+          const targetTime = Number(message.time);
+          if (!Number.isFinite(targetTime) || targetTime < 0) {
+            sendResponse({ ok: false });
+            break;
+          }
+          await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            args: [targetTime],
+            func: (t) => {
+              const v = document.querySelector('video.html5-main-video') || document.querySelector('video');
+              if (v) v.currentTime = t;
+            }
+          }).catch(() => {});
+          sendResponse({ ok: true });
           break;
         }
 

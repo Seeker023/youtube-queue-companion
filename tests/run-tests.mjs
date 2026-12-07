@@ -368,7 +368,28 @@ async function runTests() {
     assert.equal(badAdd.ok, false);
   }
 
-  console.log('ALL 13 TEST SUITES PASSED');
+  // Test 14: TAB_NAVIGATED & SYNC_PLAY_STATE keep currentIndex and isPlaying synced
+  {
+    const h = createHarness();
+    for (const id of ['A', 'B', 'C', 'D', 'E']) {
+      await h.send({ type: 'ADD_TO_QUEUE', mode: 'end', track: mkTrack(id) });
+    }
+    h.tabs.set(11, { id: 11, url: `https://www.youtube.com/watch?v=${vid('A')}`, active: true, windowId: 1 });
+    h.localStore.ytqPlayerTabId = 11;
+    h.localStore.ytqState.currentIndex = 0;
+
+    // User manually jumps to E on the active tab
+    await h.send({ type: 'TAB_NAVIGATED', videoId: vid('E') }, { tab: h.tabs.get(11) });
+    assert.equal(h.localStore.ytqState.currentIndex, 4, 'currentIndex should jump to E');
+
+    // Tab reports playing = true, then paused = false
+    await h.send({ type: 'SYNC_PLAY_STATE', isPlaying: true, videoId: vid('E') }, { tab: h.tabs.get(11) });
+    assert.equal(h.localStore.ytqState.isPlaying, true);
+    await h.send({ type: 'SYNC_PLAY_STATE', isPlaying: false, videoId: vid('E') }, { tab: h.tabs.get(11) });
+    assert.equal(h.localStore.ytqState.isPlaying, false);
+  }
+
+  console.log('ALL 14 TEST SUITES PASSED');
 }
 
 runTests().catch((err) => {

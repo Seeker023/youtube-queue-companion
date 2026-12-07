@@ -1,4 +1,7 @@
 (() => {
+  if (window.__ytqContentLoaded) return;
+  window.__ytqContentLoaded = true;
+
   const CARD_SELECTORS = [
     'ytd-rich-item-renderer',
     'ytd-video-renderer',
@@ -283,6 +286,10 @@
     const existingWatchBar = document.querySelector('.ytq-watch-bar');
     if (existingWatchBar) existingWatchBar.remove();
     endedFiredForSrc = false;
+    const videoId = extractVideoId(window.location.href);
+    if (videoId) {
+      safeSendMessage({ type: 'TAB_NAVIGATED', videoId });
+    }
     setTimeout(scanPage, 400);
     setTimeout(hookCompanionVideo, 500);
   });
@@ -351,21 +358,14 @@
 
     video.addEventListener('play', () => {
       endedFiredForSrc = false;
-      if (!isCompanionPlayerTab()) return;
-      safeStorageGet(['ytqState'], (data) => {
-        if (data.ytqState && !data.ytqState.isPlaying) {
-          safeStorageSet({ ytqState: { ...data.ytqState, isPlaying: true } });
-        }
-      });
+      const videoId = extractVideoId(window.location.href);
+      safeSendMessage({ type: 'SYNC_PLAY_STATE', isPlaying: true, videoId });
     });
 
     video.addEventListener('pause', () => {
-      if (video.ended || !isCompanionPlayerTab()) return;
-      safeStorageGet(['ytqState'], (data) => {
-        if (data.ytqState && data.ytqState.isPlaying) {
-          safeStorageSet({ ytqState: { ...data.ytqState, isPlaying: false } });
-        }
-      });
+      if (video.ended) return;
+      const videoId = extractVideoId(window.location.href);
+      safeSendMessage({ type: 'SYNC_PLAY_STATE', isPlaying: false, videoId });
     });
   }
 

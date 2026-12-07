@@ -2,6 +2,13 @@
 
 All notable changes to **YouTube Queue Companion** are documented in this file.
 
+## [1.0.3] — 2026-12-08
+### UI/UX & Live Sync Fixes
+- **Screenshot-Inspired Matte Turntable + Frosted Glass Dock (`player.html`, `player.css`, `player.js`):** Darker obsidian turntable chassis (`#0f0f11` / `#17171a`), brushed metallic grooved platter with strobe rim, interactive S-curved tonearm (click the tonearm to Play/Pause!), and a floating frosted-glass transport pill with live `currentTime / remaining` seek bar.
+- **Live Tab Injection & Telemetry Sync (`background.js`, `content.js`, `player.js`):**
+  - Selecting **Play Queue Here** (`SET_PLAYER_TAB`) now injects `content.js` into already-open tabs and immediately syncs `isPlaying` and `currentIndex`.
+  - Added `SYNC_PLAY_STATE`, `TAB_NAVIGATED`, `GET_PLAYER_TELEMETRY`, and `SEEK_VIDEO` so Play/Pause, seeking, and manual jumps to another queued song (`A` → manually play `E`) stay in sync with the active YouTube tab.
+
 ## [1.0.2] — 2026-12-08
 ### Fixed & Refined
 - **Real Play/Pause sync (`background.js`, `manifest.json`):** Added `scripting` permission so `PLAYER_TOGGLE` directly toggles the YouTube `<video>` element on the active player tab and syncs `state.isPlaying` accurately—even on tabs that weren't refreshed after an extension reload.

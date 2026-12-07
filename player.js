@@ -45,6 +45,20 @@ const playbackStatusText = document.getElementById('playback-status-text');
 const trackCounter = document.getElementById('track-counter');
 const themeToggleBtn = document.getElementById('theme-toggle-btn');
 const themeLabel = document.getElementById('theme-label');
+const seekBar = document.getElementById('seek-bar');
+const timeCurrentEl = document.getElementById('time-current');
+const timeRemainingEl = document.getElementById('time-remaining');
+
+let liveDuration = 0;
+let isScrubbing = false;
+
+function formatClock(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00';
+  const s = Math.floor(sec);
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${String(rem).padStart(2, '0')}`;
+}
 
 const ICON_PLAY = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 4.75a1.25 1.25 0 0 1 1.9-.1l11.25 7.25a1.25 1.25 0 0 1 0 2.1L7.9 21.25A1.25 1.25 0 0 1 6 20.2z"/></svg>';
 const ICON_PAUSE = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect width="5" height="16" x="5" y="4" rx="1.2"/><rect width="5" height="16" x="14" y="4" rx="1.2"/></g></svg>';
@@ -432,8 +446,20 @@ function sendTransportCommand(type) {
 }
 
 playPauseBtn.addEventListener('click', () => sendTransportCommand('PLAYER_TOGGLE'));
+tonearm.addEventListener('click', () => sendTransportCommand('PLAYER_TOGGLE'));
 nextBtn.addEventListener('click', () => sendTransportCommand('PLAYER_NEXT'));
 prevBtn.addEventListener('click', () => sendTransportCommand('PLAYER_PREV'));
+
+seekBar.addEventListener('pointerdown', () => { isScrubbing = true; });
+seekBar.addEventListener('pointerup', () => { isScrubbing = false; });
+seekBar.addEventListener('change', () => {
+  isScrubbing = false;
+  if (liveDuration <= 0) return;
+  const target = (Number(seekBar.value) / 100) * liveDuration;
+  chrome.runtime.sendMessage({ type: 'SEEK_VIDEO', time: target }, () => {
+    void chrome.runtime.lastError;
+  });
+});
 
 focusYtBtn.addEventListener('click', () => {
   if (state.queue.length === 0) {
@@ -641,6 +667,22 @@ themeToggleBtn.addEventListener('click', async () => {
   await chrome.storage.local.set({ ytqTheme: next });
 });
 
+function pollTelemetry() {
+  if (state.queue.length === 0) return;
+  chrome.runtime.sendMessage({ type: 'GET_PLAYER_TELEMETRY' }, (res) => {
+    if (chrome.runtime.lastError || !res || !res.ok) return;
+    liveDuration = res.duration || 0;
+    if (!isScrubbing) {
+      timeCurrentEl.textContent = formatClock(res.currentTime);
+      const rem = Math.max(0, liveDuration - (res.currentTime || 0));
+      timeRemainingEl.textContent = `-${formatClock(rem)}`;
+      if (liveDuration > 0) {
+        seekBar.value = String(((res.currentTime || 0) / liveDuration) * 100);
+      }
+    }
+  });
+}
+
 async function init() {
   const [localData, loadedPlaylists] = await Promise.all([
     chrome.storage.local.get(['ytqState', 'ytqTheme']),
@@ -652,8 +694,13 @@ async function init() {
   renderAll();
   renderPlaylists();
   refreshYouTubeTabs();
+  pollTelemetry();
+  setInterval(pollTelemetry, 1000);
 }
 
-window.addEventListener('focus', refreshYouTubeTabs);
+window.addEventListener('focus', () => {
+  refreshYouTubeTabs();
+  pollTelemetry();
+});
 
 init();
