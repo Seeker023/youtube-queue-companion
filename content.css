@@ -1,0 +1,209 @@
+/* YouTube Queue Companion - Content Script Styles */
+
+.ytq-card-actions {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  pointer-events: auto;
+}
+
+ytd-rich-item-renderer:hover .ytq-card-actions,
+ytd-video-renderer:hover .ytq-card-actions,
+ytd-compact-video-renderer:hover .ytq-card-actions,
+ytd-grid-video-renderer:hover .ytq-card-actions,
+ytd-playlist-panel-video-renderer:hover .ytq-card-actions,
+yt-lockup-view-model:hover .ytq-card-actions,
+.ytq-card-actions:focus-within {
+  opacity: 1;
+}
+
+.ytq-card-actions.ytq-mix-actions {
+  top: 50%;
+  left: auto;
+  right: 34px;
+  transform: translateY(-50%);
+  z-index: 9999;
+}
+
+.ytq-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(15, 17, 23, 0.88);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-family: "Roboto", "YouTube Sans", system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 6px 10px;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+}
+
+.ytq-btn:hover {
+  background: #ff3b5c;
+  border-color: #ff3b5c;
+  transform: translateY(-1px);
+}
+
+.ytq-btn:active {
+  transform: scale(0.96);
+}
+
+.ytq-btn-next {
+  padding: 6px 8px;
+  background: rgba(24, 27, 36, 0.88);
+}
+
+.ytq-btn-next:hover {
+  background: #2563eb;
+  border-color: #2563eb;
+}
+
+/* Watch page inline action buttons */
+.ytq-watch-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.ytq-watch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  border: none;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--yt-spec-text-primary, #f1f1f1);
+  font-family: "Roboto", "YouTube Sans", system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+html:not([dark]) .ytq-watch-btn {
+  background: rgba(0, 0, 0, 0.06);
+  color: #0f0f0f;
+}
+
+.ytq-watch-btn:hover {
+  background: #ff3b5c;
+  color: #ffffff;
+}
+
+.ytq-watch-btn.ytq-watch-next:hover {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+/* Toast notification */
+#ytq-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 380px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(18, 20, 28, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+  font-family: "Roboto", system-ui, sans-serif;
+  font-size: 13px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+#ytq-toast.ytq-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+#ytq-toast .ytq-toast-msg {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#ytq-toast .ytq-toast-open {
+  background: #ff3b5c;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#ytq-toast .ytq-toast-open:hover {
+  background: #e11d48;
+}
+
+/* Companion Player Tab Badge */
+#ytq-companion-badge {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 99998;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(15, 17, 23, 0.92);
+  border: 1px solid rgba(255, 59, 92, 0.5);
+  color: #f8fafc;
+  font-family: "Roboto", system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.ytq-badge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff3b5c;
+  box-shadow: 0 0 8px #ff3b5c;
+}
+
+.ytq-badge-btn {
+  border: none;
+  border-radius: 999px;
+  background: #ff3b5c;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.ytq-badge-btn:hover {
+  background: #e11d48;
+}

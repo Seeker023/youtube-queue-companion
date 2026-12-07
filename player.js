@@ -1,0 +1,583 @@
+const DEFAULT_STATE = {
+  queue: [],
+  currentIndex: 0,
+  isPlaying: false,
+  shuffle: false,
+  repeat: 'off' // 'off' | 'all' | 'one'
+};
+
+let state = { ...DEFAULT_STATE };
+let playlists = [];
+let dragSourceIndex = null;
+let toastTimer = null;
+
+// DOM elements
+const heroStage = document.getElementById('hero-stage');
+const heroBg = document.getElementById('hero-bg');
+const heroThumb = document.getElementById('hero-thumb');
+const focusYtBtn = document.getElementById('focus-yt-btn');
+const emptyStage = document.getElementById('empty-stage');
+const npTitle = document.getElementById('np-title');
+const npChannel = document.getElementById('np-channel');
+const playPauseBtn = document.getElementById('play-pause-btn');
+const prevBtn = document.getElementById('prev-btn');
+const nextBtn = document.getElementById('next-btn');
+const shuffleBtn = document.getElementById('shuffle-btn');
+const repeatBtn = document.getElementById('repeat-btn');
+const queueListEl = document.getElementById('queue-list');
+const queueCountEl = document.getElementById('queue-count');
+const playlistCountEl = document.getElementById('playlist-count');
+const playlistsListEl = document.getElementById('playlists-list');
+const quickAddForm = document.getElementById('quick-add-form');
+const quickAddInput = document.getElementById('quick-add-input');
+const saveQueueBtn = document.getElementById('save-queue-btn');
+const clearQueueBtn = document.getElementById('clear-queue-btn');
+const openYtPlaylistBtn = document.getElementById('open-yt-playlist-btn');
+const newPlaylistForm = document.getElementById('new-playlist-form');
+const newPlaylistName = document.getElementById('new-playlist-name');
+const statusToast = document.getElementById('status-toast');
+const ytTabsListEl = document.getElementById('yt-tabs-list');
+const refreshTabsBtn = document.getElementById('refresh-tabs-btn');
+
+function showToast(msg) {
+  statusToast.textContent = msg;
+  statusToast.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => statusToast.classList.remove('visible'), 2600);
+}
+
+const VIDEO_ID_RE = /^[\w-]{11}$/;
+
+function parseYouTubeId(input) {
+  const trimmed = (input || '').trim();
+  if (VIDEO_ID_RE.test(trimmed)) return trimmed;
+  try {
+    const url = new URL(trimmed);
+    let candidate = null;
+    if (url.hostname.includes('youtu.be')) {
+      candidate = url.pathname.slice(1, 12);
+    } else if (url.searchParams.has('v')) {
+      candidate = url.searchParams.get('v');
+    } else {
+      const shorts = url.pathname.match(/\/shorts\/([\w-]{11})/);
+      if (shorts) candidate = shorts[1];
+    }
+    return candidate && VIDEO_ID_RE.test(candidate) ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchOEmbedMetadata(videoId) {
+  const url = `https://www.youtube.com/oembed?url=${encodeURIComponent(
+    `https://www.youtube.com/watch?v=${videoId}`
+  )}&format=json`;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('oEmbed failed');
+    const data = await res.json();
+    return {
+      videoId,
+      title: data.title || 'YouTube Video',
+      channel: data.author_name || 'YouTube',
+      thumbnail: data.thumbnail_url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+    };
+  } catch {
+    return {
+      videoId,
+      title: `YouTube Video (${videoId})`,
+      channel: 'YouTube',
+      thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+    };
+  }
+}
+
+async function persistState(partial) {
+  state = { ...state, ...partial };
+  await chrome.storage.local.set({ ytqState: state });
+  renderAll();
+}
+
+function compactPlaylist(pl) {
+  return {
+    id: pl.id,
+    name: pl.name,
+    createdAt: pl.createdAt || Date.now(),
+    tracks: (pl.tracks || []).map((t) => ({
+      videoId: t.videoId,
+      title: (t.title || 'YouTube Video').slice(0, 120),
+      channel: (t.channel || 'YouTube').slice(0, 60)
+    }))
+  };
+}
+
+function hydratePlaylist(pl) {
+  return {
+    ...pl,
+    tracks: (pl.tracks || []).map((t) => ({
+      uid: t.uid || `${t.videoId}_${pl.id}`,
+      videoId: t.videoId,
+      title: t.title || 'YouTube Video',
+      channel: t.channel || 'YouTube',
+      thumbnail: t.thumbnail || `https://i.ytimg.com/vi/${t.videoId}/hqdefault.jpg`
+    }))
+  };
+}
+
+async function loadSyncPlaylists() {
+  const all = await chrome.storage.sync.get(null);
+  if (Array.isArray(all.ytqPlaylists) && all.ytqPlaylists.length > 0) {
+    const migrated = all.ytqPlaylists.map(hydratePlaylist);
+    const saved = await persistPlaylists(migrated);
+    if (saved) {
+      await chrome.storage.sync.remove(['ytqPlaylists']).catch(() => {});
+    }
+    return migrated;
+  }
+  return Object.entries(all)
+    .filter(([k, v]) => k.startsWith('ytqPl_') && v && v.id)
+    .map(([, v]) => hydratePlaylist(v))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+async function persistPlaylists(nextPlaylists) {
+  const prevPlaylists = playlists;
+  playlists = nextPlaylists.map(hydratePlaylist);
+  let ok = true;
+
+  try {
+    const existing = await chrome.storage.sync.get(null);
+    const keepKeys = new Set(playlists.map((p) => `ytqPl_${p.id}`));
+    const toRemove = Object.keys(existing).filter(
+      (k) => k.startsWith('ytqPl_') && !keepKeys.has(k)
+    );
+    const toSet = {};
+    for (const pl of playlists) {
+      toSet[`ytqPl_${pl.id}`] = compactPlaylist(pl);
+    }
+    if (Object.keys(toSet).length > 0) {
+      await chrome.storage.sync.set(toSet);
+    }
+    if (toRemove.length > 0) {
+      await chrome.storage.sync.remove(toRemove);
+    }
+  } catch (err) {
+    ok = false;
+    playlists = prevPlaylists;
+    showToast(`Sync save failed (quota/size limit): ${err?.message || 'too large'}`);
+  }
+  renderPlaylists();
+  return ok;
+}
+
+function openOnYouTube(tracks, label = 'Queue') {
+  if (!tracks || tracks.length === 0) {
+    showToast(`${label} is empty`);
+    return;
+  }
+  const ids = tracks.slice(0, 50).map((t) => t.videoId).join(',');
+  const url = `https://www.youtube.com/watch_videos?video_ids=${ids}`;
+  if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
+    chrome.tabs.create({ url, active: true });
+  } else {
+    window.open(url, '_blank');
+  }
+  if (tracks.length > 50) {
+    showToast('YouTube temporary playlists support up to 50 videos (first 50 opened).');
+  }
+}
+
+function renderHero() {
+  const track = state.queue[state.currentIndex];
+  if (!track) {
+    heroStage.classList.add('hidden');
+    emptyStage.classList.remove('hidden');
+    return;
+  }
+  emptyStage.classList.add('hidden');
+  heroStage.classList.remove('hidden');
+  heroBg.src = track.thumbnail;
+  heroThumb.src = track.thumbnail;
+}
+
+function renderControls() {
+  const current = state.queue[state.currentIndex];
+  npTitle.textContent = current ? current.title : 'Nothing playing';
+  npChannel.textContent = current ? current.channel : 'Add a video to start';
+  playPauseBtn.textContent = state.isPlaying ? '⏸' : '▶';
+  shuffleBtn.classList.toggle('active', state.shuffle);
+  repeatBtn.classList.toggle('active', state.repeat !== 'off');
+  repeatBtn.textContent = state.repeat === 'one' ? '🔂' : '🔁';
+  repeatBtn.title = `Repeat: ${state.repeat.toUpperCase()} (R)`;
+}
+
+function renderQueue() {
+  queueCountEl.textContent = String(state.queue.length);
+  queueListEl.innerHTML = '';
+
+  if (state.queue.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'playlist-meta';
+    empty.style.padding = '16px';
+    empty.textContent = 'No tracks queued yet.';
+    queueListEl.appendChild(empty);
+    return;
+  }
+
+  state.queue.forEach((track, index) => {
+    const li = document.createElement('li');
+    li.className = `track-item ${index === state.currentIndex ? 'current' : ''}`;
+    li.draggable = true;
+
+    li.addEventListener('dragstart', () => {
+      dragSourceIndex = index;
+      li.classList.add('dragging');
+    });
+    li.addEventListener('dragend', () => {
+      li.classList.remove('dragging');
+      dragSourceIndex = null;
+    });
+    li.addEventListener('dragover', (e) => e.preventDefault());
+    li.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (dragSourceIndex === null || dragSourceIndex === index) return;
+      reorderQueue(dragSourceIndex, index);
+    });
+
+    li.innerHTML = `
+      <img class="track-thumb" src="${track.thumbnail}" alt="" />
+      <div class="track-info">
+        <div class="track-title"></div>
+        <div class="track-channel"></div>
+      </div>
+      <div class="track-actions">
+        <button class="mini-btn" data-act="up" title="Move up">↑</button>
+        <button class="mini-btn" data-act="down" title="Move down">↓</button>
+        <button class="mini-btn danger" data-act="remove" title="Remove">✕</button>
+      </div>
+    `;
+
+    li.querySelector('.track-title').textContent = track.title;
+    li.querySelector('.track-channel').textContent = track.channel;
+
+    li.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-act]');
+      if (btn) {
+        e.stopPropagation();
+        const act = btn.dataset.act;
+        if (act === 'up' && index > 0) reorderQueue(index, index - 1);
+        if (act === 'down' && index < state.queue.length - 1) reorderQueue(index, index + 1);
+        if (act === 'remove') removeTrack(index);
+        return;
+      }
+      chrome.runtime.sendMessage({ type: 'PLAY_INDEX', index, focusTab: false });
+    });
+
+    queueListEl.appendChild(li);
+  });
+}
+
+function remapIndexAfterMove(idx, from, to) {
+  if (idx === from) return to;
+  if (from < idx && to >= idx) return idx - 1;
+  if (from > idx && to <= idx) return idx + 1;
+  return idx;
+}
+
+function reorderQueue(from, to) {
+  const queue = [...state.queue];
+  const [moved] = queue.splice(from, 1);
+  queue.splice(to, 0, moved);
+
+  const currentIndex = remapIndexAfterMove(state.currentIndex, from, to);
+  const history = (state.history || []).map((h) => remapIndexAfterMove(h, from, to));
+
+  persistState({ queue, currentIndex, history });
+}
+
+function removeTrack(index) {
+  const queue = [...state.queue];
+  queue.splice(index, 1);
+  let currentIndex = state.currentIndex;
+
+  if (queue.length === 0) {
+    currentIndex = 0;
+  } else if (index < currentIndex) {
+    currentIndex--;
+  } else if (index === currentIndex) {
+    currentIndex = Math.min(currentIndex, queue.length - 1);
+  }
+
+  const history = (state.history || [])
+    .filter((h) => h !== index)
+    .map((h) => (h > index ? h - 1 : h));
+
+  persistState({ queue, currentIndex, history });
+}
+
+function renderPlaylists() {
+  playlistCountEl.textContent = String(playlists.length);
+  playlistsListEl.innerHTML = '';
+
+  if (playlists.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'playlist-meta';
+    empty.style.padding = '16px';
+    empty.textContent = 'No saved playlists yet. Save your queue or create one above.';
+    playlistsListEl.appendChild(empty);
+    return;
+  }
+
+  playlists.forEach((pl) => {
+    const card = document.createElement('div');
+    card.className = 'playlist-card';
+    card.innerHTML = `
+      <div class="playlist-header">
+        <span class="playlist-name"></span>
+        <span class="playlist-meta">${pl.tracks.length} tracks</span>
+      </div>
+      <div class="playlist-actions">
+        <button class="btn btn-sm btn-primary" data-pl="play">Play</button>
+        <button class="btn btn-sm btn-ghost" data-pl="append">+ Queue</button>
+        <button class="btn btn-sm btn-ghost" data-pl="add-current">+ Current</button>
+        <button class="btn btn-sm btn-ghost" data-pl="yt">Save on YT</button>
+        <button class="btn btn-sm btn-ghost" data-pl="delete">Delete</button>
+      </div>
+    `;
+    card.querySelector('.playlist-name').textContent = pl.name;
+
+    card.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-pl]');
+      if (!btn) return;
+      const act = btn.dataset.pl;
+
+      if (act === 'play') {
+        if (pl.tracks.length === 0) return showToast('Playlist is empty');
+        await persistState({ queue: [...pl.tracks], currentIndex: 0, isPlaying: true });
+        chrome.runtime.sendMessage({ type: 'PLAY_INDEX', index: 0, focusTab: false });
+        showToast(`Playing "${pl.name}"`);
+      } else if (act === 'append') {
+        if (pl.tracks.length === 0) return showToast('Playlist is empty');
+        await persistState({ queue: [...state.queue, ...pl.tracks] });
+        showToast(`Appended ${pl.tracks.length} tracks to queue`);
+      } else if (act === 'add-current') {
+        const current = state.queue[state.currentIndex];
+        if (!current) return showToast('No active track to add');
+        const next = playlists.map((item) =>
+          item.id === pl.id ? { ...item, tracks: [...item.tracks, current] } : item
+        );
+        await persistPlaylists(next);
+        showToast(`Added "${current.title}" to "${pl.name}"`);
+      } else if (act === 'yt') {
+        openOnYouTube(pl.tracks, pl.name);
+      } else if (act === 'delete') {
+        await persistPlaylists(playlists.filter((item) => item.id !== pl.id));
+        showToast(`Deleted "${pl.name}"`);
+      }
+    });
+
+    playlistsListEl.appendChild(card);
+  });
+}
+
+function renderAll() {
+  renderHero();
+  renderControls();
+  renderQueue();
+}
+
+// Event listeners
+playPauseBtn.addEventListener('click', () => {
+  chrome.runtime.sendMessage({ type: 'PLAYER_TOGGLE', focusTab: false });
+});
+
+nextBtn.addEventListener('click', () => {
+  chrome.runtime.sendMessage({ type: 'PLAYER_NEXT', focusTab: false });
+});
+
+prevBtn.addEventListener('click', () => {
+  chrome.runtime.sendMessage({ type: 'PLAYER_PREV', focusTab: false });
+});
+
+focusYtBtn.addEventListener('click', () => {
+  if (state.queue.length === 0) {
+    showToast('Queue is empty');
+    return;
+  }
+  chrome.runtime.sendMessage({ type: 'FOCUS_YT_PLAYER' }, (res) => {
+    if (chrome.runtime.lastError || !res?.ok) {
+      const track = state.queue[state.currentIndex] || state.queue[0];
+      const url = `https://www.youtube.com/watch?v=${track.videoId}&ytq_player=1`;
+      chrome.tabs.create({ url, active: true });
+    }
+  });
+});
+
+async function refreshYouTubeTabs() {
+  chrome.runtime.sendMessage({ type: 'GET_YT_TABS' }, (res) => {
+    if (chrome.runtime.lastError || !res?.ok) return;
+    ytTabsListEl.innerHTML = '';
+
+    if (!res.tabs || res.tabs.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'playlist-meta';
+      li.textContent = 'No YouTube tabs currently open.';
+      ytTabsListEl.appendChild(li);
+      return;
+    }
+
+    res.tabs.forEach((tab) => {
+      const li = document.createElement('li');
+      li.className = `yt-tab-item ${tab.isQueueTab ? 'active-queue-tab' : ''}`;
+      li.innerHTML = `
+        <span class="yt-tab-title"></span>
+        ${
+          tab.isQueueTab
+            ? '<span class="yt-tab-badge">Active Queue Tab</span>'
+            : '<button class="btn btn-sm btn-ghost" type="button">Play Queue Here</button>'
+        }
+      `;
+      li.querySelector('.yt-tab-title').textContent = tab.title || tab.url;
+
+      const btn = li.querySelector('button');
+      if (btn) {
+        btn.addEventListener('click', () => {
+          chrome.runtime.sendMessage({ type: 'SET_PLAYER_TAB', tabId: tab.id }, (r) => {
+            if (r?.ok) {
+              showToast('Switched queue target tab (current video will finish first)');
+              refreshYouTubeTabs();
+            }
+          });
+        });
+      }
+
+      ytTabsListEl.appendChild(li);
+    });
+  });
+}
+
+refreshTabsBtn.addEventListener('click', refreshYouTubeTabs);
+
+shuffleBtn.addEventListener('click', () => {
+  persistState({ shuffle: !state.shuffle });
+});
+
+repeatBtn.addEventListener('click', () => {
+  const order = ['off', 'all', 'one'];
+  const next = order[(order.indexOf(state.repeat) + 1) % order.length];
+  persistState({ repeat: next });
+});
+
+quickAddForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const videoId = parseYouTubeId(quickAddInput.value);
+  if (!videoId) {
+    showToast('Invalid YouTube URL or Video ID');
+    return;
+  }
+  quickAddInput.value = '';
+  const meta = await fetchOEmbedMetadata(videoId);
+  const track = {
+    uid: `${videoId}_${Date.now()}`,
+    ...meta,
+    addedAt: Date.now()
+  };
+  await persistState({ queue: [...state.queue, track] });
+  showToast(`Added: ${track.title}`);
+});
+
+saveQueueBtn.addEventListener('click', async () => {
+  if (state.queue.length === 0) {
+    showToast('Queue is empty');
+    return;
+  }
+  const name = window.prompt('Playlist name:', `Queue Mix (${new Date().toLocaleDateString()})`);
+  if (!name || !name.trim()) return;
+  const pl = {
+    id: `pl_${Date.now()}`,
+    name: name.trim(),
+    tracks: [...state.queue],
+    createdAt: Date.now()
+  };
+  await persistPlaylists([pl, ...playlists]);
+  showToast(`Saved playlist "${pl.name}"`);
+});
+
+newPlaylistForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = newPlaylistName.value.trim();
+  if (!name) return;
+  newPlaylistName.value = '';
+  const pl = {
+    id: `pl_${Date.now()}`,
+    name,
+    tracks: [],
+    createdAt: Date.now()
+  };
+  await persistPlaylists([pl, ...playlists]);
+  showToast(`Created playlist "${pl.name}"`);
+});
+
+clearQueueBtn.addEventListener('click', () => {
+  persistState({ queue: [], currentIndex: 0, isPlaying: false });
+});
+
+openYtPlaylistBtn.addEventListener('click', () => {
+  openOnYouTube(state.queue, 'Queue');
+});
+
+document.querySelectorAll('.tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach((c) => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+  });
+});
+
+document.addEventListener('keydown', (e) => {
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+  if (e.code === 'Space') {
+    e.preventDefault();
+    playPauseBtn.click();
+  } else if (e.key.toLowerCase() === 'n') {
+    nextBtn.click();
+  } else if (e.key.toLowerCase() === 'p') {
+    prevBtn.click();
+  } else if (e.key.toLowerCase() === 's') {
+    shuffleBtn.click();
+  } else if (e.key.toLowerCase() === 'r') {
+    repeatBtn.click();
+  }
+});
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName === 'local' && changes.ytqState?.newValue) {
+    state = { ...DEFAULT_STATE, ...changes.ytqState.newValue };
+    renderAll();
+  }
+  if (areaName === 'sync') {
+    loadSyncPlaylists().then((loaded) => {
+      playlists = loaded;
+      renderPlaylists();
+    });
+  }
+});
+
+async function init() {
+  const [localData, loadedPlaylists] = await Promise.all([
+    chrome.storage.local.get(['ytqState']),
+    loadSyncPlaylists()
+  ]);
+  state = { ...DEFAULT_STATE, ...(localData.ytqState || {}) };
+  playlists = loadedPlaylists;
+  renderAll();
+  renderPlaylists();
+  refreshYouTubeTabs();
+}
+
+window.addEventListener('focus', refreshYouTubeTabs);
+
+init();

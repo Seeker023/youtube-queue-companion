@@ -1,0 +1,157 @@
+================================================================================
+YOUTUBE QUEUE COMPANION — PROJECT SUMMARY & SPECIFICATION
+================================================================================
+
+1. OVERVIEW
+--------------------------------------------------------------------------------
+YouTube Queue Companion is a personal, lightweight Manifest V3 browser
+extension (Chrome / Brave / Edge) that lets you browse YouTube normally, add
+videos to a queue with one click, play them sequentially in a YouTube tab, and
+save playlists without any backend server, database, or OAuth setup.
+
+Project Location:
+  C:\Users\ombhu\.gemini\antigravity\scratch\youtube-queue-companion
+
+
+2. CORE FUNCTIONALITY
+--------------------------------------------------------------------------------
+A. Queuing Videos
+   - "+ Queue": Appends a video to the end of the queue.
+   - "Next" / "Play Next": Inserts a video immediately after the currently
+     playing track (currentIndex + 1).
+   - Available on:
+     * YouTube Watch pages (next to Subscribe / Like / Share)
+     * Home, Search, Channel, and Suggested video cards (hover over thumbnail)
+     * Right-side Mix / Playlist panel rows (hover over row)
+     * Extension Toolbar Popup ("+ Tab" button for the active YouTube tab)
+     * Dashboard Quick-Add bar (paste any YouTube URL or 11-character Video ID;
+       fetches title & channel automatically via YouTube oEmbed)
+
+B. Sequential Playback & Controls
+   - Plays queued videos one after another inside a real YouTube tab.
+   - Controls: Play/Pause, Previous, Next, Shuffle, Repeat (Off / All / One).
+   - Queue management: Reorder via drag-and-drop or Up/Down buttons, remove
+     individual tracks, or clear the entire queue.
+   - Keyboard shortcuts on the Dashboard:
+     * Space : Play / Pause
+     * N     : Next track
+     * P     : Previous track
+     * S     : Toggle Shuffle
+     * R     : Cycle Repeat mode (Off -> All -> One)
+
+C. Multi-Tab Behavior & Tab Switching
+   - Shared Queue: You can browse on tab_2 and add songs (G, H) while tab_1
+     continues playing the queue in order (D -> E -> F -> G -> H).
+   - Automatic Detection: If no dedicated player tab is active yet and you are
+     watching a queued video (e.g. D in [A, B, C, D, E, F]) on a normal tab,
+     when D ends, that tab automatically plays E, then F, then stops (unless
+     Repeat is enabled).
+   - Active YouTube Tabs Panel (on Dashboard): Lists all open YouTube tabs,
+     highlights the Active Queue Tab, and provides a "Play Queue Here" button.
+   - Non-Disruptive Switching: Switching the queue to another YouTube tab does
+     NOT close, reload, or skip the video currently playing on that tab. Once
+     that video finishes, playback continues from the queue on the new tab.
+
+D. Playlists & YouTube Account Saving
+   - Local / Browser-Synced Playlists (chrome.storage.sync):
+     * Save the current queue as a named playlist
+     * Create new empty playlists and add the currently playing track to them
+     * Play (replace queue), Append (+ Queue), or Delete saved playlists
+     * Automatically synced across browsers signed into the same profile
+   - Save on YouTube (Zero-OAuth Export):
+     * Clicking "Save on YouTube" opens up to 50 tracks via
+       https://www.youtube.com/watch_videos?video_ids=...
+     * From that YouTube page, you can click YouTube's native Save button to
+       store the playlist directly in your YouTube account.
+
+
+3. ARCHITECTURE & FILES
+--------------------------------------------------------------------------------
+- manifest.json
+  Manifest V3 configuration, permissions (storage, tabs,
+  declarativeNetRequestWithHostAccess), content script & popup registration.
+
+- background.js
+  Service worker acting as the central state & tab orchestrator:
+  * Manages queue state in chrome.storage.local (ytqState)
+  * Tracks the active playback tab ID (ytqPlayerTabId)
+  * Handles ADD_TO_QUEUE, PLAY_INDEX, PLAYER_TOGGLE, PLAYER_NEXT, PLAYER_PREV,
+    TRACK_ENDED, GET_YT_TABS, SET_PLAYER_TAB, FOCUS_YT_PLAYER, OPEN_PLAYER
+
+- content.js & content.css
+  Injected into youtube.com and music.youtube.com:
+  * Injects "+ Queue" and "Next" / "Play Next" buttons via MutationObserver
+    and YouTube SPA events (yt-navigate-finish, yt-page-data-updated)
+  * Hooks the YouTube <video> element (ended + near-end timeupdate guard,
+    skipping ads) to notify background.js when a track finishes
+  * Displays toast notifications and the "Queue Companion Player" badge
+
+- player.html, player.css, player.js
+  Extension Dashboard tab:
+  * Now Playing hero card with "Watch on YouTube Tab" button
+  * Playback controls, drag-and-drop queue list, Playlists tab, and the
+    Active YouTube Tabs switcher
+
+- popup.html, popup.css, popup.js
+  Toolbar popup:
+  * Quick Now Playing view, Play/Prev/Next controls, "+ Tab" button,
+    queue preview with remove buttons, "Open Player", and "Save on YT"
+
+- rules.json
+  DeclarativeNetRequest rule setting Referer header for YouTube embeds.
+
+- icons/icon16.png, icon48.png, icon128.png
+  Extension toolbar and management icons.
+
+- tests/run-tests.mjs
+  Automated Node.js test suite (9 test suites with mocked chrome.* APIs).
+
+
+4. KEY DESIGN DECISIONS
+--------------------------------------------------------------------------------
+1. Native YouTube Tab Playback vs. Embedded Iframe:
+   Embedding youtube.com/embed inside a chrome-extension:// page triggers
+   YouTube "Error code: 152 - 4" on many label-owned music videos (e.g. VEVO,
+   T-Series, SonyMusic). Playing inside a real youtube.com tab eliminates
+   embed restrictions completely.
+
+2. Zero-Backend Storage:
+   Using chrome.storage.local for the active queue and chrome.storage.sync for
+   playlists avoids any external server, database, or hosting costs.
+
+3. Zero-OAuth YouTube Export:
+   Using YouTube's native watch_videos?video_ids=... URL avoids Google Cloud
+   OAuth client setup and 7-day token expiration while still letting you save
+   queues to your YouTube account.
+
+
+5. TESTING STATUS & KNOWN LIMITATIONS
+--------------------------------------------------------------------------------
+- Automated Logic Tests (PASSED - 9/9):
+  Verified in Node.js (tests/run-tests.mjs) with mocked chrome.* APIs:
+  1. Sequential playback [A..E] and stop at end
+  2. Normal tab watching D in [A..F] -> plays E -> F -> stops
+  3. Repeat All (loops) and Repeat One (replays)
+  4. Play Next inserts right after currentIndex
+  5. Watch on YouTube Tab (FOCUS_YT_PLAYER) opens/focuses active track
+  6. Unqueued random video ending does not hijack browsing tab
+  7. Shuffle mode selects a different track
+  8. Multi-tab queuing (tab_2 adds G, H while tab_1 plays D..H uninterrupted)
+  9. GET_YT_TABS & SET_PLAYER_TAB switches tab without interrupting current video
+
+- Syntax Checks (PASSED):
+  node --check passed on background.js, content.js, player.js, popup.js.
+
+- Built-in Webview Browser Limitation (NOT TESTED IN LIVE EXTENSION UI):
+  The built-in webview browser blocks chrome://extensions (ERR_DISALLOWED_URL
+  for the chrome: scheme), so unpacked extensions cannot be loaded or tested
+  there. Live YouTube DOM injection and real tab playback should be verified
+  directly in your local Chrome / Brave / Edge browser.
+
+
+6. PLANNED FOR FUTURE DISCUSSION
+--------------------------------------------------------------------------------
+- Multiple Queues: Support creating, naming, and switching between multiple
+  independent queues (and optionally assigning different queues to different
+  YouTube tabs).
+================================================================================

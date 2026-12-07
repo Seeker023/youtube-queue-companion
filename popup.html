@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>YouTube Queue Companion</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="popup">
+    <header class="header">
+      <div class="title-row">
+        <span class="dot"></span>
+        <h1>YouTube Queue</h1>
+      </div>
+      <div class="header-actions">
+        <button id="add-current-tab-btn" class="btn btn-ghost hidden" title="Add active YouTube tab to queue">+ Tab</button>
+        <button id="open-player-btn" class="btn btn-primary">Open Player</button>
+      </div>
+    </header>
+
+    <section class="now-playing">
+      <div id="pop-title" class="np-title">No track queued</div>
+      <div id="pop-channel" class="np-sub">Click + Queue on any YouTube video</div>
+      <div class="controls">
+        <button id="pop-prev" class="icon-btn" title="Previous">⏮</button>
+        <button id="pop-play" class="play-btn" title="Play / Pause">▶</button>
+        <button id="pop-next" class="icon-btn" title="Next">⏭</button>
+        <button id="pop-yt" class="btn btn-ghost" title="Open queue as a YouTube playlist">Save on YT</button>
+      </div>
+    </section>
+
+    <section class="queue-section">
+      <div class="queue-header">
+        <span>Queue (<span id="pop-count">0</span>)</span>
+        <button id="pop-clear" class="link-btn">Clear</button>
+      </div>
+      <ul id="pop-list" class="queue-list"></ul>
+    </section>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

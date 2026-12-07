@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube Queue Companion — Player</title>
+  <link rel="stylesheet" href="player.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>YouTube Queue Companion</h1>
+      </div>
+      <div class="topbar-actions">
+        <form id="quick-add-form" class="quick-add">
+          <input
+            id="quick-add-input"
+            type="text"
+            placeholder="Paste YouTube URL or Video ID..."
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-primary">+ Add</button>
+        </form>
+        <button id="open-yt-playlist-btn" class="btn btn-ghost" title="Open current queue on YouTube to save to your account">
+          Save on YouTube
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Left: Now Playing Hero & Controls -->
+      <section class="stage-panel">
+        <div class="video-frame-wrap">
+          <div id="hero-stage" class="hero-stage hidden">
+            <img id="hero-bg" class="hero-bg" alt="" />
+            <div class="hero-overlay"></div>
+            <div class="hero-content">
+              <img id="hero-thumb" class="hero-thumb" alt="" />
+              <div class="hero-badge">Playing in Dedicated YouTube Tab</div>
+              <button id="focus-yt-btn" class="btn btn-primary">Watch on YouTube Tab</button>
+            </div>
+          </div>
+          <div id="empty-stage" class="empty-stage">
+            <div class="empty-icon">▶</div>
+            <h2>Your queue is empty</h2>
+            <p>Browse YouTube and click <strong>+ Queue</strong> on any video, or paste a link above.</p>
+          </div>
+        </div>
+
+        <div class="now-playing-card">
+          <div class="track-meta">
+            <div id="np-title" class="np-title">Nothing playing</div>
+            <div id="np-channel" class="np-channel">Add a video to start</div>
+          </div>
+
+          <div class="controls-row">
+            <div class="controls-left">
+              <button id="shuffle-btn" class="icon-btn" title="Shuffle (S)">🔀</button>
+              <button id="prev-btn" class="icon-btn" title="Previous (P)">⏮</button>
+              <button id="play-pause-btn" class="play-btn" title="Play / Pause (Space)">▶</button>
+              <button id="next-btn" class="icon-btn" title="Next (N)">⏭</button>
+              <button id="repeat-btn" class="icon-btn" title="Repeat: Off (R)">🔁</button>
+            </div>
+          </div>
+
+          <div class="shortcuts-hint">
+            Shortcuts: <kbd>Space</kbd> Play/Pause · <kbd>N</kbd> Next · <kbd>P</kbd> Prev · <kbd>S</kbd> Shuffle · <kbd>R</kbd> Repeat
+          </div>
+        </div>
+
+        <div class="tabs-card">
+          <div class="tabs-card-header">
+            <h3>Active YouTube Tabs</h3>
+            <button id="refresh-tabs-btn" class="btn btn-sm btn-ghost" type="button">Refresh</button>
+          </div>
+          <p class="tabs-card-hint">
+            Switch which tab plays the queue. Switching will not interrupt the video currently playing on that tab; after it ends, playback continues from the queue.
+          </p>
+          <ul id="yt-tabs-list" class="yt-tabs-list"></ul>
+        </div>
+      </section>
+
+      <!-- Right: Queue & Playlists -->
+      <aside class="sidebar-panel">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="queue">Queue (<span id="queue-count">0</span>)</button>
+          <button class="tab-btn" data-tab="playlists">Playlists (<span id="playlist-count">0</span>)</button>
+        </div>
+
+        <!-- Queue Tab -->
+        <div id="tab-queue" class="tab-content active">
+          <div class="panel-toolbar">
+            <button id="save-queue-btn" class="btn btn-sm btn-primary">Save as Playlist</button>
+            <button id="clear-queue-btn" class="btn btn-sm btn-ghost">Clear Queue</button>
+          </div>
+          <ul id="queue-list" class="track-list"></ul>
+        </div>
+
+        <!-- Playlists Tab -->
+        <div id="tab-playlists" class="tab-content">
+          <div class="panel-toolbar">
+            <form id="new-playlist-form" class="inline-form">
+              <input id="new-playlist-name" type="text" placeholder="New playlist name..." autocomplete="off" />
+              <button type="submit" class="btn btn-sm btn-primary">Create</button>
+            </form>
+          </div>
+          <div id="playlists-list" class="playlists-list"></div>
+        </div>
+      </aside>
+    </main>
+
+    <div id="status-toast" class="status-toast"></div>
+  </div>
+
+  <script src="player.js"></script>
+</body>
+</html>
