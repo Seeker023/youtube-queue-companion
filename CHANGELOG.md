@@ -4,8 +4,7 @@ All notable changes to **YouTube Queue Companion** are documented in this file.
 
 ## [1.0.1] — 2026-12-08
 ### UI/UX Redesign
-- **Studio Listening Deck (`player.html`, `player.css`, `player.js`):** Redesigned the dashboard with a warm-obsidian hardware console palette (`#110f0f` / `#1c1919` / `#242121`), spinning vinyl artwork indicator when playing, live status LED & monospace track counter (`01 / 06`), numbered queue rows, and crisp Lucide SVG icons (zero emoji UI).
-- **Matching Studio Popup (`popup.html`, `popup.css`, `popup.js`):** Updated the toolbar popup with the same palette, active track thumbnail, live LED indicator, numbered queue items, and SVG transport controls.
+- **YQC-01 Tactile Turntable Console (`player.html`, `player.css`, `player.js`, `popup.*`):** Redesigned the dashboard as a direct-drive turntable console with a strobe-dot platter, spinning vinyl record with track artwork on the center label, articulated tonearm that swings onto the groove while playing, segmented LED meter, pitch fader detail, and an **Obsidian (Dark) / Aluminum (Light)** chassis theme toggle synced across the dashboard and popup.
 
 ### Fixed & Hardened
 - **Unavailable / private video auto-skip (`content.js`):** Detects YouTube's error screen (`.ytp-error`, `ytd-player-error-message-renderer`) on the active player tab and automatically skips to the next queued track.

@@ -1,14 +1,27 @@
-:root {
-  --bg: #110f0f;
-  --surface: #1c1919;
-  --raised: #242121;
-  --border: #3b3737;
-  --text: #f4ecec;
-  --muted: #b4abab;
+:root,
+[data-theme="obsidian"] {
+  --bg: #121214;
+  --surface: #1b1b1f;
+  --raised: #242429;
+  --border: #32323a;
+  --text: #f3f1ed;
+  --muted: #a9a6a0;
   --primary: #ff3b5c;
   --primary-hover: #e11d48;
   --primary-soft: rgba(255, 59, 92, 0.14);
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+[data-theme="aluminum"] {
+  --bg: #d7dade;
+  --surface: #e6e8ec;
+  --raised: #f2f3f6;
+  --border: #b6bbc4;
+  --text: #17181c;
+  --muted: #555963;
+  --primary: #d92647;
+  --primary-hover: #be1c3a;
+  --primary-soft: rgba(217, 38, 71, 0.12);
 }
 
 * {

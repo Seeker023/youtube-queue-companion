@@ -13,7 +13,6 @@ let toastTimer = null;
 
 // DOM elements
 const heroStage = document.getElementById('hero-stage');
-const heroBg = document.getElementById('hero-bg');
 const heroThumb = document.getElementById('hero-thumb');
 const focusYtBtn = document.getElementById('focus-yt-btn');
 const emptyStage = document.getElementById('empty-stage');
@@ -39,10 +38,14 @@ const statusToast = document.getElementById('status-toast');
 const ytTabsListEl = document.getElementById('yt-tabs-list');
 const refreshTabsBtn = document.getElementById('refresh-tabs-btn');
 const vinylDisc = document.getElementById('vinyl-disc');
+const tonearm = document.getElementById('tonearm');
+const ledMeter = document.getElementById('led-meter');
 const brandLed = document.getElementById('brand-led');
 const playbackPill = document.getElementById('playback-pill');
 const playbackStatusText = document.getElementById('playback-status-text');
 const trackCounter = document.getElementById('track-counter');
+const themeToggleBtn = document.getElementById('theme-toggle-btn');
+const themeLabel = document.getElementById('theme-label');
 
 const ICON_PLAY = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 4.75a1.25 1.25 0 0 1 1.9-.1l11.25 7.25a1.25 1.25 0 0 1 0 2.1L7.9 21.25A1.25 1.25 0 0 1 6 20.2z"/></svg>';
 const ICON_PAUSE = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect width="5" height="16" x="5" y="4" rx="1.2"/><rect width="5" height="16" x="14" y="4" rx="1.2"/></g></svg>';
@@ -209,20 +212,22 @@ function renderHero() {
   }
   emptyStage.classList.add('hidden');
   heroStage.classList.remove('hidden');
-  heroBg.src = track.thumbnail;
   heroThumb.src = track.thumbnail;
 }
 
 function renderControls() {
   const current = state.queue[state.currentIndex];
   const total = state.queue.length;
+  const activePlaying = Boolean(current && state.isPlaying);
   npTitle.textContent = current ? current.title : 'Nothing playing';
   npChannel.textContent = current ? current.channel : 'Add a video to start';
 
   playPauseBtn.innerHTML = state.isPlaying ? ICON_PAUSE : ICON_PLAY;
-  vinylDisc.classList.toggle('spinning', Boolean(current && state.isPlaying));
-  brandLed.classList.toggle('live', Boolean(current && state.isPlaying));
-  playbackPill.classList.toggle('playing', Boolean(current && state.isPlaying));
+  vinylDisc.classList.toggle('spinning', activePlaying);
+  tonearm.classList.toggle('engaged', activePlaying);
+  ledMeter.classList.toggle('active', activePlaying);
+  brandLed.classList.toggle('live', activePlaying);
+  playbackPill.classList.toggle('playing', activePlaying);
   playbackStatusText.textContent = current ? (state.isPlaying ? 'PLAYING' : 'PAUSED') : 'STANDBY';
   trackCounter.textContent = total > 0
     ? `${String(state.currentIndex + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`
@@ -595,11 +600,25 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   }
 });
 
+function applyTheme(theme) {
+  const resolved = theme === 'aluminum' ? 'aluminum' : 'obsidian';
+  document.documentElement.setAttribute('data-theme', resolved);
+  themeLabel.textContent = resolved.toUpperCase();
+}
+
+themeToggleBtn.addEventListener('click', async () => {
+  const current = document.documentElement.getAttribute('data-theme') === 'aluminum' ? 'aluminum' : 'obsidian';
+  const next = current === 'obsidian' ? 'aluminum' : 'obsidian';
+  applyTheme(next);
+  await chrome.storage.local.set({ ytqTheme: next });
+});
+
 async function init() {
   const [localData, loadedPlaylists] = await Promise.all([
-    chrome.storage.local.get(['ytqState']),
+    chrome.storage.local.get(['ytqState', 'ytqTheme']),
     loadSyncPlaylists()
   ]);
+  applyTheme(localData.ytqTheme);
   state = { ...DEFAULT_STATE, ...(localData.ytqState || {}) };
   playlists = loadedPlaylists;
   renderAll();

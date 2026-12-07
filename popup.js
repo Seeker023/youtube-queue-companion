@@ -98,6 +98,15 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.ytqState?.newValue) {
     render(changes.ytqState.newValue);
   }
+  if (area === 'local' && changes.ytqTheme?.newValue) {
+    document.documentElement.setAttribute('data-theme', changes.ytqTheme.newValue);
+  }
+});
+
+chrome.storage.local.get(['ytqTheme'], (data) => {
+  if (data && data.ytqTheme) {
+    document.documentElement.setAttribute('data-theme', data.ytqTheme);
+  }
 });
 
 chrome.runtime.sendMessage({ type: 'GET_STATE' }, (res) => {
