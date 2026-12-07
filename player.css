@@ -255,6 +255,7 @@ input[type="text"]:focus {
   gap: 14px;
   width: 100%;
   max-width: 560px;
+  flex-shrink: 0;
 }
 
 .turntable-stage.hidden,
@@ -438,6 +439,7 @@ input[type="text"]:focus {
 }
 
 .tonearm-tube {
+  display: block;
   width: 6px;
   height: 156px;
   margin: 0 auto;
@@ -675,6 +677,7 @@ input[type="text"]:focus {
 .tabs-card {
   width: 100%;
   max-width: 560px;
+  flex-shrink: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;

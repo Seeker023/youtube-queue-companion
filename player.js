@@ -440,7 +440,11 @@ function sendTransportCommand(type) {
       return;
     }
     if (res && !res.ok && res.error) {
-      showToast(res.error);
+      if (res.error === 'Unknown message type') {
+        showToast('Please click Reload (↻) on this extension in chrome://extensions');
+      } else {
+        showToast(res.error);
+      }
     }
   });
 }
