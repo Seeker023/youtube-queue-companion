@@ -38,6 +38,19 @@ const newPlaylistName = document.getElementById('new-playlist-name');
 const statusToast = document.getElementById('status-toast');
 const ytTabsListEl = document.getElementById('yt-tabs-list');
 const refreshTabsBtn = document.getElementById('refresh-tabs-btn');
+const vinylDisc = document.getElementById('vinyl-disc');
+const brandLed = document.getElementById('brand-led');
+const playbackPill = document.getElementById('playback-pill');
+const playbackStatusText = document.getElementById('playback-status-text');
+const trackCounter = document.getElementById('track-counter');
+
+const ICON_PLAY = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 4.75a1.25 1.25 0 0 1 1.9-.1l11.25 7.25a1.25 1.25 0 0 1 0 2.1L7.9 21.25A1.25 1.25 0 0 1 6 20.2z"/></svg>';
+const ICON_PAUSE = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect width="5" height="16" x="5" y="4" rx="1.2"/><rect width="5" height="16" x="14" y="4" rx="1.2"/></g></svg>';
+const ICON_REPEAT = '<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m17 2l4 4l-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4l4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></g></svg>';
+const ICON_REPEAT_1 = '<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m17 2l4 4l-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4l4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3m8-8h1v4"/></g></svg>';
+const ICON_UP = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m5 12l7-7l7 7m-7 7V5"/></svg>';
+const ICON_DOWN = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14m7-7l-7 7l-7-7"/></svg>';
+const ICON_X = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/></svg>';
 
 function showToast(msg) {
   statusToast.textContent = msg;
@@ -202,12 +215,22 @@ function renderHero() {
 
 function renderControls() {
   const current = state.queue[state.currentIndex];
+  const total = state.queue.length;
   npTitle.textContent = current ? current.title : 'Nothing playing';
   npChannel.textContent = current ? current.channel : 'Add a video to start';
-  playPauseBtn.textContent = state.isPlaying ? '⏸' : '▶';
+
+  playPauseBtn.innerHTML = state.isPlaying ? ICON_PAUSE : ICON_PLAY;
+  vinylDisc.classList.toggle('spinning', Boolean(current && state.isPlaying));
+  brandLed.classList.toggle('live', Boolean(current && state.isPlaying));
+  playbackPill.classList.toggle('playing', Boolean(current && state.isPlaying));
+  playbackStatusText.textContent = current ? (state.isPlaying ? 'PLAYING' : 'PAUSED') : 'STANDBY';
+  trackCounter.textContent = total > 0
+    ? `${String(state.currentIndex + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`
+    : '00 / 00';
+
   shuffleBtn.classList.toggle('active', state.shuffle);
   repeatBtn.classList.toggle('active', state.repeat !== 'off');
-  repeatBtn.textContent = state.repeat === 'one' ? '🔂' : '🔁';
+  repeatBtn.innerHTML = state.repeat === 'one' ? ICON_REPEAT_1 : ICON_REPEAT;
   repeatBtn.title = `Repeat: ${state.repeat.toUpperCase()} (R)`;
 }
 
@@ -244,16 +267,18 @@ function renderQueue() {
       reorderQueue(dragSourceIndex, index);
     });
 
+    const num = String(index + 1).padStart(2, '0');
     li.innerHTML = `
+      <span class="track-num">${num}</span>
       <img class="track-thumb" src="${track.thumbnail}" alt="" />
       <div class="track-info">
         <div class="track-title"></div>
         <div class="track-channel"></div>
       </div>
       <div class="track-actions">
-        <button class="mini-btn" data-act="up" title="Move up">↑</button>
-        <button class="mini-btn" data-act="down" title="Move down">↓</button>
-        <button class="mini-btn danger" data-act="remove" title="Remove">✕</button>
+        <button class="mini-btn" data-act="up" type="button" title="Move up" aria-label="Move up">${ICON_UP}</button>
+        <button class="mini-btn" data-act="down" type="button" title="Move down" aria-label="Move down">${ICON_DOWN}</button>
+        <button class="mini-btn danger" data-act="remove" type="button" title="Remove" aria-label="Remove track">${ICON_X}</button>
       </div>
     `;
 
@@ -528,9 +553,13 @@ openYtPlaylistBtn.addEventListener('click', () => {
 
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach((b) => {
+      b.classList.remove('active');
+      b.setAttribute('aria-selected', 'false');
+    });
     document.querySelectorAll('.tab-content').forEach((c) => c.classList.remove('active'));
     btn.classList.add('active');
+    btn.setAttribute('aria-selected', 'true');
     document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
   });
 });

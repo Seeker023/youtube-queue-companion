@@ -3,106 +3,157 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>YouTube Queue Companion — Player</title>
+  <title>YouTube Queue Companion — Studio Deck</title>
   <link rel="stylesheet" href="player.css" />
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-dot"></span>
-        <h1>YouTube Queue Companion</h1>
+        <span class="brand-led" id="brand-led" aria-hidden="true"></span>
+        <div class="brand-text">
+          <h1>YouTube Queue</h1>
+          <span class="brand-sub">COMPANION DECK</span>
+        </div>
       </div>
+
       <div class="topbar-actions">
-        <form id="quick-add-form" class="quick-add">
+        <form id="quick-add-form" class="quick-add" aria-label="Quick add YouTube video">
           <input
             id="quick-add-input"
             type="text"
-            placeholder="Paste YouTube URL or Video ID..."
+            aria-label="YouTube URL or Video ID"
+            placeholder="Paste YouTube URL or 11-char ID..."
             autocomplete="off"
           />
-          <button type="submit" class="btn btn-primary">+ Add</button>
+          <button type="submit" class="btn btn-primary">
+            <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 12h14m-7-7v14"/></svg>
+            <span>Add</span>
+          </button>
         </form>
-        <button id="open-yt-playlist-btn" class="btn btn-ghost" title="Open current queue on YouTube to save to your account">
-          Save on YouTube
+        <button id="open-yt-playlist-btn" class="btn btn-ghost" type="button" title="Open current queue on YouTube to save to your account">
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 3h6v6m-11 5L21 3m-3 10v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+          <span>Save on YouTube</span>
         </button>
       </div>
     </header>
 
     <main class="workspace">
-      <!-- Left: Now Playing Hero & Controls -->
-      <section class="stage-panel">
-        <div class="video-frame-wrap">
+      <!-- Left: Studio Listening Deck & Tab Matrix -->
+      <section class="stage-panel" aria-label="Now playing and tab routing">
+        <div class="deck-card" id="deck-card">
           <div id="hero-stage" class="hero-stage hidden">
-            <img id="hero-bg" class="hero-bg" alt="" />
-            <div class="hero-overlay"></div>
-            <div class="hero-content">
-              <img id="hero-thumb" class="hero-thumb" alt="" />
-              <div class="hero-badge">Playing in Dedicated YouTube Tab</div>
-              <button id="focus-yt-btn" class="btn btn-primary">Watch on YouTube Tab</button>
+            <img id="hero-bg" class="hero-bg" alt="" aria-hidden="true" />
+            <div class="hero-scrim" aria-hidden="true"></div>
+
+            <div class="deck-grid">
+              <div class="artwork-wrap">
+                <div class="vinyl-disc" id="vinyl-disc" aria-hidden="true">
+                  <div class="vinyl-label"></div>
+                </div>
+                <img id="hero-thumb" class="hero-thumb" width="224" height="148" alt="Current track artwork" />
+              </div>
+
+              <div class="deck-info">
+                <div class="deck-status-row">
+                  <span class="status-pill" id="playback-pill">
+                    <span class="status-dot"></span>
+                    <span id="playback-status-text">STANDBY</span>
+                  </span>
+                  <span class="track-counter" id="track-counter">00 / 00</span>
+                </div>
+
+                <h2 id="np-title" class="np-title">Nothing playing</h2>
+                <p id="np-channel" class="np-channel">Add a video to start</p>
+
+                <div class="deck-actions-row">
+                  <div class="transport-group" role="group" aria-label="Playback controls">
+                    <button id="shuffle-btn" class="icon-btn" type="button" title="Shuffle (S)" aria-label="Toggle shuffle">
+                      <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m18 14l4 4l-4 4m0-20l4 4l-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22M2 6h1.972a4 4 0 0 1 3.6 2.2M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/></g></svg>
+                    </button>
+                    <button id="prev-btn" class="icon-btn" type="button" title="Previous (P)" aria-label="Previous track">
+                      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432zM3 20V4"/></svg>
+                    </button>
+                    <button id="play-pause-btn" class="play-btn" type="button" title="Play / Pause (Space)" aria-label="Play or pause">
+                      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 4.75a1.25 1.25 0 0 1 1.9-.1l11.25 7.25a1.25 1.25 0 0 1 0 2.1L7.9 21.25A1.25 1.25 0 0 1 6 20.2z"/></svg>
+                    </button>
+                    <button id="next-btn" class="icon-btn" type="button" title="Next (N)" aria-label="Next track">
+                      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 4v16M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg>
+                    </button>
+                    <button id="repeat-btn" class="icon-btn" type="button" title="Repeat: Off (R)" aria-label="Cycle repeat mode">
+                      <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m17 2l4 4l-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4l4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></g></svg>
+                    </button>
+                  </div>
+
+                  <button id="focus-yt-btn" class="btn btn-outline" type="button">
+                    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M2.5 17a24.1 24.1 0 0 1 0-10a2 2 0 0 1 1.4-1.4a49.6 49.6 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.1 24.1 0 0 1 0 10a2 2 0 0 1-1.4 1.4a49.6 49.6 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/><path d="m10 15l5-3l-5-3z"/></g></svg>
+                    <span>Watch on YouTube Tab</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="shortcuts-bar">
+              <span><kbd>Space</kbd> Play/Pause</span>
+              <span><kbd>N</kbd> Next</span>
+              <span><kbd>P</kbd> Prev</span>
+              <span><kbd>S</kbd> Shuffle</span>
+              <span><kbd>R</kbd> Repeat</span>
             </div>
           </div>
+
           <div id="empty-stage" class="empty-stage">
-            <div class="empty-icon">▶</div>
-            <h2>Your queue is empty</h2>
-            <p>Browse YouTube and click <strong>+ Queue</strong> on any video, or paste a link above.</p>
-          </div>
-        </div>
-
-        <div class="now-playing-card">
-          <div class="track-meta">
-            <div id="np-title" class="np-title">Nothing playing</div>
-            <div id="np-channel" class="np-channel">Add a video to start</div>
-          </div>
-
-          <div class="controls-row">
-            <div class="controls-left">
-              <button id="shuffle-btn" class="icon-btn" title="Shuffle (S)">🔀</button>
-              <button id="prev-btn" class="icon-btn" title="Previous (P)">⏮</button>
-              <button id="play-pause-btn" class="play-btn" title="Play / Pause (Space)">▶</button>
-              <button id="next-btn" class="icon-btn" title="Next (N)">⏭</button>
-              <button id="repeat-btn" class="icon-btn" title="Repeat: Off (R)">🔁</button>
+            <div class="empty-disc" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M6 12c0-1.7.7-3.2 1.8-4.2"/><circle cx="12" cy="12" r="2"/><path d="M18 12c0 1.7-.7 3.2-1.8 4.2"/></g></svg>
             </div>
-          </div>
-
-          <div class="shortcuts-hint">
-            Shortcuts: <kbd>Space</kbd> Play/Pause · <kbd>N</kbd> Next · <kbd>P</kbd> Prev · <kbd>S</kbd> Shuffle · <kbd>R</kbd> Repeat
+            <h2>Deck is Ready</h2>
+            <p>Click <strong>+ Queue</strong> on any YouTube video or paste a link above to start your continuous session.</p>
           </div>
         </div>
 
         <div class="tabs-card">
           <div class="tabs-card-header">
-            <h3>Active YouTube Tabs</h3>
-            <button id="refresh-tabs-btn" class="btn btn-sm btn-ghost" type="button">Refresh</button>
+            <div class="tabs-card-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M16.247 7.761a6 6 0 0 1 0 8.478m2.828-11.306a10 10 0 0 1 0 14.134m-14.15 0a10 10 0 0 1 0-14.134m2.828 11.306a6 6 0 0 1 0-8.478"/><circle cx="12" cy="12" r="2"/></g></svg>
+              <h3>Active YouTube Tabs</h3>
+            </div>
+            <button id="refresh-tabs-btn" class="btn btn-sm btn-ghost" type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 12a9 9 0 0 1 9-9a9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5m5 4a9 9 0 0 1-9 9a9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></g></svg>
+              <span>Refresh</span>
+            </button>
           </div>
           <p class="tabs-card-hint">
-            Switch which tab plays the queue. Switching will not interrupt the video currently playing on that tab; after it ends, playback continues from the queue.
+            Route queue playback to any open YouTube tab. Switching never cuts off the current video—your queue picks up right after it ends.
           </p>
           <ul id="yt-tabs-list" class="yt-tabs-list"></ul>
         </div>
       </section>
 
-      <!-- Right: Queue & Playlists -->
-      <aside class="sidebar-panel">
-        <div class="tabs">
-          <button class="tab-btn active" data-tab="queue">Queue (<span id="queue-count">0</span>)</button>
-          <button class="tab-btn" data-tab="playlists">Playlists (<span id="playlist-count">0</span>)</button>
+      <!-- Right: Queue & Playlists Rail -->
+      <aside class="sidebar-panel" aria-label="Queue and playlists">
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="queue" role="tab" aria-selected="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M16 5H3m8 7H3m8 7H3m18-3V5"/><circle cx="18" cy="16" r="3"/></g></svg>
+            <span>Queue (<span id="queue-count">0</span>)</span>
+          </button>
+          <button class="tab-btn" data-tab="playlists" role="tab" aria-selected="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 7v6m3-3H9m8-7a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/></svg>
+            <span>Playlists (<span id="playlist-count">0</span>)</span>
+          </button>
         </div>
 
-        <!-- Queue Tab -->
-        <div id="tab-queue" class="tab-content active">
+        <div id="tab-queue" class="tab-content active" role="tabpanel">
           <div class="panel-toolbar">
-            <button id="save-queue-btn" class="btn btn-sm btn-primary">Save as Playlist</button>
-            <button id="clear-queue-btn" class="btn btn-sm btn-ghost">Clear Queue</button>
+            <button id="save-queue-btn" class="btn btn-sm btn-primary" type="button">Save as Playlist</button>
+            <button id="clear-queue-btn" class="btn btn-sm btn-ghost" type="button">Clear Queue</button>
           </div>
           <ul id="queue-list" class="track-list"></ul>
         </div>
 
-        <!-- Playlists Tab -->
-        <div id="tab-playlists" class="tab-content">
+        <div id="tab-playlists" class="tab-content" role="tabpanel">
           <div class="panel-toolbar">
             <form id="new-playlist-form" class="inline-form">
-              <input id="new-playlist-name" type="text" placeholder="New playlist name..." autocomplete="off" />
+              <input id="new-playlist-name" type="text" aria-label="New playlist name" placeholder="New playlist name..." autocomplete="off" />
               <button type="submit" class="btn btn-sm btn-primary">Create</button>
             </form>
           </div>
@@ -111,7 +162,7 @@
       </aside>
     </main>
 
-    <div id="status-toast" class="status-toast"></div>
+    <div id="status-toast" class="status-toast" role="status" aria-live="polite"></div>
   </div>
 
   <script src="player.js"></script>
