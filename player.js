@@ -39,7 +39,6 @@ const ytTabsListEl = document.getElementById('yt-tabs-list');
 const refreshTabsBtn = document.getElementById('refresh-tabs-btn');
 const vinylDisc = document.getElementById('vinyl-disc');
 const tonearm = document.getElementById('tonearm');
-const ledMeter = document.getElementById('led-meter');
 const brandLed = document.getElementById('brand-led');
 const playbackPill = document.getElementById('playback-pill');
 const playbackStatusText = document.getElementById('playback-status-text');
@@ -225,7 +224,6 @@ function renderControls() {
   playPauseBtn.innerHTML = state.isPlaying ? ICON_PAUSE : ICON_PLAY;
   vinylDisc.classList.toggle('spinning', activePlaying);
   tonearm.classList.toggle('engaged', activePlaying);
-  ledMeter.classList.toggle('active', activePlaying);
   brandLed.classList.toggle('live', activePlaying);
   playbackPill.classList.toggle('playing', activePlaying);
   playbackStatusText.textContent = current ? (state.isPlaying ? 'PLAYING' : 'PAUSED') : 'STANDBY';
@@ -417,17 +415,25 @@ function renderAll() {
 }
 
 // Event listeners
-playPauseBtn.addEventListener('click', () => {
-  chrome.runtime.sendMessage({ type: 'PLAYER_TOGGLE', focusTab: false });
-});
+function sendTransportCommand(type) {
+  if (state.queue.length === 0) {
+    showToast('Queue is empty');
+    return;
+  }
+  chrome.runtime.sendMessage({ type, focusTab: false }, (res) => {
+    if (chrome.runtime.lastError) {
+      showToast(`Extension error: ${chrome.runtime.lastError.message}`);
+      return;
+    }
+    if (res && !res.ok && res.error) {
+      showToast(res.error);
+    }
+  });
+}
 
-nextBtn.addEventListener('click', () => {
-  chrome.runtime.sendMessage({ type: 'PLAYER_NEXT', focusTab: false });
-});
-
-prevBtn.addEventListener('click', () => {
-  chrome.runtime.sendMessage({ type: 'PLAYER_PREV', focusTab: false });
-});
+playPauseBtn.addEventListener('click', () => sendTransportCommand('PLAYER_TOGGLE'));
+nextBtn.addEventListener('click', () => sendTransportCommand('PLAYER_NEXT'));
+prevBtn.addEventListener('click', () => sendTransportCommand('PLAYER_PREV'));
 
 focusYtBtn.addEventListener('click', () => {
   if (state.queue.length === 0) {
@@ -444,11 +450,27 @@ focusYtBtn.addEventListener('click', () => {
 });
 
 async function refreshYouTubeTabs() {
-  chrome.runtime.sendMessage({ type: 'GET_YT_TABS' }, (res) => {
-    if (chrome.runtime.lastError || !res?.ok) return;
+  try {
+    const [allTabs, { ytqPlayerTabId }] = await Promise.all([
+      chrome.tabs.query({}),
+      chrome.storage.local.get(['ytqPlayerTabId'])
+    ]);
+
+    const ytTabs = allTabs
+      .filter((t) => t.url && t.url.includes('youtube.com'))
+      .map((t) => ({
+        id: t.id,
+        title: (t.title || 'YouTube').replace(/\s*-\s*YouTube$/, '').trim(),
+        url: t.url,
+        isQueueTab: Boolean(
+          (ytqPlayerTabId && t.id === ytqPlayerTabId) ||
+          (!ytqPlayerTabId && t.url.includes('ytq_player=1'))
+        )
+      }));
+
     ytTabsListEl.innerHTML = '';
 
-    if (!res.tabs || res.tabs.length === 0) {
+    if (ytTabs.length === 0) {
       const li = document.createElement('li');
       li.className = 'playlist-meta';
       li.textContent = 'No YouTube tabs currently open.';
@@ -456,7 +478,7 @@ async function refreshYouTubeTabs() {
       return;
     }
 
-    res.tabs.forEach((tab) => {
+    ytTabs.forEach((tab) => {
       const li = document.createElement('li');
       li.className = `yt-tab-item ${tab.isQueueTab ? 'active-queue-tab' : ''}`;
       li.innerHTML = `
@@ -464,26 +486,32 @@ async function refreshYouTubeTabs() {
         ${
           tab.isQueueTab
             ? '<span class="yt-tab-badge">Active Queue Tab</span>'
-            : '<button class="btn btn-sm btn-ghost" type="button">Play Queue Here</button>'
+            : '<button class="btn btn-sm btn-hw" type="button">Play Queue Here</button>'
         }
       `;
       li.querySelector('.yt-tab-title').textContent = tab.title || tab.url;
 
       const btn = li.querySelector('button');
       if (btn) {
-        btn.addEventListener('click', () => {
-          chrome.runtime.sendMessage({ type: 'SET_PLAYER_TAB', tabId: tab.id }, (r) => {
-            if (r?.ok) {
-              showToast('Switched queue target tab (current video will finish first)');
-              refreshYouTubeTabs();
-            }
+        btn.addEventListener('click', async () => {
+          await chrome.storage.local.set({ ytqPlayerTabId: tab.id });
+          chrome.runtime.sendMessage({ type: 'SET_PLAYER_TAB', tabId: tab.id }, () => {
+            void chrome.runtime.lastError;
           });
+          showToast('Switched queue target tab (current video will finish first)');
+          refreshYouTubeTabs();
         });
       }
 
       ytTabsListEl.appendChild(li);
     });
-  });
+  } catch (err) {
+    ytTabsListEl.innerHTML = '';
+    const li = document.createElement('li');
+    li.className = 'playlist-meta';
+    li.textContent = `Could not scan tabs: ${err?.message || 'unknown error'}`;
+    ytTabsListEl.appendChild(li);
+  }
 }
 
 refreshTabsBtn.addEventListener('click', refreshYouTubeTabs);

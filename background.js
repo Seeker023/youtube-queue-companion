@@ -260,14 +260,51 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             break;
           }
           const tab = await getPlayerTab();
+          const currentTrack = state.queue[state.currentIndex] || state.queue[0];
           if (!tab) {
-            const track = state.queue[state.currentIndex] || state.queue[0];
             await saveQueueState({ ...state, isPlaying: true });
-            await playTrackInYouTubeTab(track, Boolean(message.focusTab));
-          } else {
-            chrome.tabs.sendMessage(tab.id, { type: 'PLAYER_CMD', cmd: 'toggle' }).catch(() => {});
+            await playTrackInYouTubeTab(currentTrack, Boolean(message.focusTab));
+            sendResponse({ ok: true, isPlaying: true });
+            break;
           }
-          sendResponse({ ok: true });
+
+          let nextPlaying = !state.isPlaying;
+          let toggled = false;
+          if (chrome.scripting && chrome.scripting.executeScript) {
+            try {
+              const results = await chrome.scripting.executeScript({
+                target: { tabId: tab.id },
+                func: () => {
+                  const v = document.querySelector('video.html5-main-video') || document.querySelector('video');
+                  if (!v) return null;
+                  if (v.paused) {
+                    v.play().catch(() => {});
+                    return true;
+                  }
+                  v.pause();
+                  return false;
+                }
+              });
+              if (results && results[0] && typeof results[0].result === 'boolean') {
+                nextPlaying = results[0].result;
+                toggled = true;
+              }
+            } catch {
+              // Fallback to sendMessage below
+            }
+          }
+
+          if (!toggled) {
+            try {
+              await chrome.tabs.sendMessage(tab.id, { type: 'PLAYER_CMD', cmd: 'toggle' });
+            } catch {
+              await playTrackInYouTubeTab(currentTrack, Boolean(message.focusTab));
+              nextPlaying = true;
+            }
+          }
+
+          await saveQueueState({ ...state, isPlaying: nextPlaying });
+          sendResponse({ ok: true, isPlaying: nextPlaying });
           break;
         }
 
@@ -322,7 +359,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
         case 'GET_YT_TABS': {
           const playerTab = await getPlayerTab();
-          const tabs = await chrome.tabs.query({ url: '*://*.youtube.com/*' });
+          const allTabs = await chrome.tabs.query({});
+          const tabs = allTabs.filter((t) => t.url && t.url.includes('youtube.com'));
           const list = tabs.map((t) => ({
             id: t.id,
             title: (t.title || 'YouTube').replace(/\s*-\s*YouTube$/, '').trim(),

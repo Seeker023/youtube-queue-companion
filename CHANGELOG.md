@@ -2,6 +2,13 @@
 
 All notable changes to **YouTube Queue Companion** are documented in this file.
 
+## [1.0.2] — 2026-12-08
+### Fixed & Refined
+- **Real Play/Pause sync (`background.js`, `manifest.json`):** Added `scripting` permission so `PLAYER_TOGGLE` directly toggles the YouTube `<video>` element on the active player tab and syncs `state.isPlaying` accurately—even on tabs that weren't refreshed after an extension reload.
+- **Reliable Tab Scanning (`player.js`, `background.js`):** `Output Tab Routing` (`Scan Tabs`) now queries `chrome.tabs.query({})` directly and writes `ytqPlayerTabId` directly to `chrome.storage.local`, eliminating blank tab lists.
+- **Beat YouTube Mix/Autoplay (`content.js`):** Trigger `TRACK_ENDED` at `duration - 0.6s` (600ms before the end) and pause the video when the queue finishes so YouTube's own Autoplay/Mix doesn't jump to a random video.
+- **Focused Turntable UI (`player.html`, `player.css`, `player.js`):** Removed non-functional decorative elements (Pitch fader and 8-bar LED meter) and enlarged the vinyl platter (`292px` housing, `130px` center artwork label) as the clear centerpiece.
+
 ## [1.0.1] — 2026-12-08
 ### UI/UX Redesign
 - **YQC-01 Tactile Turntable Console (`player.html`, `player.css`, `player.js`, `popup.*`):** Redesigned the dashboard as a direct-drive turntable console with a strobe-dot platter, spinning vinyl record with track artwork on the center label, articulated tonearm that swings onto the groove while playing, segmented LED meter, pitch fader detail, and an **Obsidian (Dark) / Aluminum (Light)** chassis theme toggle synced across the dashboard and popup.

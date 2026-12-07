@@ -329,11 +329,12 @@
       safeSendMessage({ type: 'TRACK_ENDED', videoId }, (res) => {
         if (!res) return;
         if (res.finished) {
+          video.pause();
           showToast('Queue finished');
           setTimeout(() => {
             const cancelBtn = document.querySelector('.ytp-autonav-endscreen-upnext-cancel-button');
             if (cancelBtn) cancelBtn.click();
-          }, 400);
+          }, 300);
         }
       });
     }
@@ -342,7 +343,7 @@
 
     video.addEventListener('timeupdate', () => {
       if (!video.paused && !video.seeking && Number.isFinite(video.duration) && video.duration > 5) {
-        if (video.currentTime >= video.duration - 0.25) {
+        if (video.currentTime >= video.duration - 0.6) {
           triggerTrackEnded();
         }
       }
