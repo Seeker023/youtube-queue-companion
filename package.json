@@ -1,0 +1,16 @@
+{
+  "name": "youtube-queue-companion",
+  "version": "1.1.1",
+  "description": "Lightweight Manifest V3 browser extension for queuing YouTube videos, routing playback across tabs, and saving playlists.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run-tests.mjs",
+    "check": "node --check background.js && node --check content.js && node --check player.js && node --check popup.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Seeker023/youtube-queue-companion.git"
+  },
+  "license": "MIT"
+}
