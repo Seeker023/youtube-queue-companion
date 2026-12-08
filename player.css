@@ -352,13 +352,29 @@ input[type="text"]:focus {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 196px;
-  padding: 8px;
-  border-radius: 8px;
-  background: var(--well);
-  border: 1px solid var(--border);
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.9);
+  gap: 8px;
+  height: 204px;
+  padding: 10px 6px;
+}
+
+.fader-ticks {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 168px;
+  width: 10px;
+}
+
+.fader-ticks span {
+  display: block;
+  width: 100%;
+  height: 1px;
+  background: #3F424A;
+}
+
+.fader-ticks span:nth-child(6) {
+  background: #A1A1AA;
+  height: 1.5px;
 }
 
 .fader-scale {
@@ -368,7 +384,7 @@ input[type="text"]:focus {
   height: 168px;
   font-size: 9px;
   color: var(--engraved);
-  text-align: right;
+  text-align: left;
 }
 
 .vertical-fader {
@@ -376,28 +392,29 @@ input[type="text"]:focus {
   appearance: none;
   writing-mode: vertical-lr;
   direction: rtl;
-  width: 24px;
-  height: 168px;
+  width: 30px;
+  height: 176px;
   background: transparent;
   cursor: pointer;
 }
 
 .vertical-fader::-webkit-slider-runnable-track {
-  width: 4px;
-  background: #050506;
+  width: 6px;
+  background: #07080A;
   border: 1px solid #2A2C32;
-  border-radius: 2px;
+  border-radius: 3px;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.9);
 }
 
 .vertical-fader::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 22px;
-  height: 14px;
+  width: 32px;
+  height: 18px;
   border-radius: 3px;
-  background: var(--metal);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7);
-  margin-left: -10px;
+  background: linear-gradient(180deg, #E4E4E7 0%, #9CA3AF 44%, #3F3F46 48%, #3F3F46 52%, #9CA3AF 56%, #52525B 100%);
+  border: 1px solid #18181B;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.85);
+  margin-left: -13px;
 }
 
 .speed-readout {
@@ -409,8 +426,8 @@ input[type="text"]:focus {
 /* Radial Mode Dial (Curved SVG) + Platter Well */
 .dial-turntable-wrap {
   position: relative;
-  width: 316px;
-  height: 316px;
+  width: 332px;
+  height: 332px;
   margin: 0 auto;
   display: grid;
   place-items: center;
@@ -433,21 +450,37 @@ input[type="text"]:focus {
   cursor: pointer;
 }
 
-.dial-arc {
+.dial-arc-bg {
   fill: none;
-  stroke: rgba(245, 158, 11, 0.35);
-  stroke-width: 18;
+  stroke: #191B20;
+  stroke-width: 20;
   stroke-linecap: butt;
+  transition: stroke 0.2s ease;
+}
+
+.dial-arc-rim {
+  fill: none;
+  stroke: rgba(245, 158, 11, 0.55);
+  stroke-width: 2.2;
+  stroke-linecap: round;
   transition: stroke 0.2s ease, filter 0.2s ease;
 }
 
-.dial-seg:hover .dial-arc {
-  stroke: rgba(245, 158, 11, 0.65);
+.dial-seg:hover .dial-arc-bg {
+  stroke: #22252C;
 }
 
-.dial-seg.active .dial-arc {
-  stroke: rgba(56, 189, 248, 0.25);
-  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.55));
+.dial-seg:hover .dial-arc-rim {
+  stroke: var(--amber);
+}
+
+.dial-seg.active .dial-arc-bg {
+  stroke: #16242E;
+}
+
+.dial-seg.active .dial-arc-rim {
+  stroke: var(--cyan);
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.85));
 }
 
 .dial-text {
@@ -465,12 +498,12 @@ input[type="text"]:focus {
 
 .platter-well {
   position: relative;
-  width: 242px;
-  height: 242px;
+  width: 256px;
+  height: 256px;
   border-radius: 50%;
   background: var(--well);
   border: 2px solid #2A2C32;
-  box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.95);
+  box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.95);
   display: grid;
   place-items: center;
   z-index: 2;
@@ -479,16 +512,25 @@ input[type="text"]:focus {
 
 .vinyl-platter {
   position: relative;
-  width: 216px;
-  height: 216px;
+  width: 242px;
+  height: 242px;
   border-radius: 50%;
   background: #0D0E10;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.85);
   display: grid;
   place-items: center;
+  overflow: hidden;
   animation: spin 1.8s linear infinite;
   animation-duration: 3.6s;
   animation-play-state: paused;
+}
+
+.vinyl-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, transparent 42%, rgba(255, 255, 255, 0.06) 72%, transparent 100%);
+  pointer-events: none;
 }
 
 .vinyl-platter.spinning {
@@ -603,7 +645,7 @@ input[type="text"]:focus {
 }
 
 .tonearm-arm {
-  transform-origin: 90px 40px;
+  transform-origin: 92px 52px;
   transform: rotate(0deg);
   transition: transform 700ms ease-out;
 }
@@ -863,9 +905,13 @@ input[type="text"]:focus {
 .right-rack {
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--border);
-  background: var(--chassis);
+  margin: 14px 18px 14px 0;
+  border-radius: 12px;
+  border: 1px solid #2C2F36;
+  background: #141518;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 20px rgba(0, 0, 0, 0.55);
   min-height: 0;
+  overflow: hidden;
 }
 
 .rack-tabs {
