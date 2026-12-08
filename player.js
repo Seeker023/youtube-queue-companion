@@ -362,9 +362,13 @@ function renderQueue() {
         if (act === 'remove') removeTrack(index);
         return;
       }
+      state = { ...state, currentIndex: index, isPlaying: true };
+      renderAll();
       chrome.runtime.sendMessage({ type: 'PLAY_INDEX', index, focusTab: false }, (res) => {
         if (chrome.runtime.lastError || !res?.ok) {
           showToast(res?.error || 'Could not play selected track');
+        } else {
+          setTimeout(pollTelemetry, 350);
         }
       });
     });
@@ -488,6 +492,14 @@ function sendTransportCommand(type) {
     showToast('Queue is empty');
     return;
   }
+
+  // Optimistic UI update for instant hardware feel
+  if (type === 'PLAYER_TOGGLE') {
+    state = { ...state, isPlaying: !state.isPlaying };
+    renderControls();
+    renderQueue();
+  }
+
   chrome.runtime.sendMessage({ type, focusTab: false }, (res) => {
     if (chrome.runtime.lastError) {
       showToast(`Extension error: ${chrome.runtime.lastError.message}`);
@@ -499,7 +511,14 @@ function sendTransportCommand(type) {
       } else {
         showToast(res.error);
       }
+      return;
     }
+    if (type === 'PLAYER_TOGGLE' && res && typeof res.isPlaying === 'boolean') {
+      state = { ...state, isPlaying: res.isPlaying };
+      renderControls();
+      renderQueue();
+    }
+    setTimeout(pollTelemetry, 200);
   });
 }
 
@@ -797,6 +816,17 @@ function pollTelemetry() {
   });
 }
 
+let telemetryTimer = null;
+
+function scheduleTelemetry() {
+  clearTimeout(telemetryTimer);
+  const delay = state.isPlaying ? 500 : 1500;
+  telemetryTimer = setTimeout(() => {
+    pollTelemetry();
+    scheduleTelemetry();
+  }, delay);
+}
+
 async function init() {
   buildWaveform();
   const [localData, loadedPlaylists] = await Promise.all([
@@ -810,7 +840,7 @@ async function init() {
   renderPlaylists();
   refreshYouTubeTabs();
   pollTelemetry();
-  setInterval(pollTelemetry, 1000);
+  scheduleTelemetry();
 }
 
 window.addEventListener('focus', () => {

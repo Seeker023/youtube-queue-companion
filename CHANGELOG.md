@@ -2,6 +2,12 @@
 
 All notable changes to **YouTube Queue Companion** are documented in this file.
 
+## [1.1.1] — 2026-12-08
+### Performance & Responsiveness
+- **Optimistic UI Updates (`player.js`):** Clicking Play/Pause, Tonearm, or any queued track now updates the turntable spin, tonearm angle, equalizer, and active track highlight immediately while reconciling with `background.js`.
+- **Adaptive Telemetry (`player.js`):** Polls live playback telemetry every `500ms` while playing (and `1500ms` when paused) plus immediate refresh after transport commands.
+- **Single-Pass Tab Routing (`background.js`):** Combined the `content.js` check and `<video>` state read in `SET_PLAYER_TAB` into a single `chrome.scripting.executeScript` call, cutting `ROUTE HERE` latency in half.
+
 ## [1.1.0] — 2026-12-08
 ### "DIAL // SPIN" Hardware UI Redesign
 - **2-Column Anodized Hardware Chassis (`player.html`, `player.css`, `player.js`):**

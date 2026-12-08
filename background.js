@@ -391,30 +391,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           }
           await chrome.storage.local.set({ ytqPlayerTabId: message.tabId });
 
-          // Ensure content.js is active on already-open tabs and sync live state
           if (chrome.scripting && chrome.scripting.executeScript) {
-            try {
-              await chrome.scripting.executeScript({
-                target: { tabId: message.tabId },
-                files: ['content.js']
-              });
-            } catch {
-              // Ignore if tab cannot be scripted
-            }
             try {
               const results = await chrome.scripting.executeScript({
                 target: { tabId: message.tabId },
                 func: () => {
                   const v = document.querySelector('video.html5-main-video') || document.querySelector('video');
                   const u = new URL(window.location.href);
-                  const vid = u.searchParams.get('v') || null;
                   return {
+                    hasContent: Boolean(window.__ytqContentLoaded),
                     paused: v ? v.paused : true,
-                    videoId: vid
+                    videoId: u.searchParams.get('v') || null
                   };
                 }
               });
               const info = results && results[0] && results[0].result;
+              if (info && !info.hasContent) {
+                await chrome.scripting.executeScript({
+                  target: { tabId: message.tabId },
+                  files: ['content.js']
+                }).catch(() => {});
+              }
               if (info) {
                 const state = await getQueueState();
                 const idx = info.videoId ? state.queue.findIndex((t) => t.videoId === info.videoId) : -1;
@@ -425,7 +422,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 });
               }
             } catch {
-              // Ignore telemetry sync error
+              // Ignore if tab cannot be scripted
             }
           }
 
