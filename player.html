@@ -93,15 +93,40 @@
               <span id="speed-readout" class="speed-readout">1.00x</span>
             </div>
 
-            <!-- Recessed Turntable Well + 5-Mode Radial Dial -->
+            <!-- Recessed Turntable Well + 5-Mode Curved SVG Radial Dial -->
             <div class="dial-turntable-wrap">
-              <div class="radial-dial" role="group" aria-label="Radial mode dial">
-                <button class="dial-seg seg-queue active" data-mode="queue" type="button">QUEUE</button>
-                <button class="dial-seg seg-routing" data-mode="routing" type="button">ROUTING</button>
-                <button class="dial-seg seg-shuffle" data-mode="shuffle" type="button">SHUFFLE</button>
-                <button class="dial-seg seg-repeat" data-mode="repeat" type="button">REPEAT</button>
-                <button class="dial-seg seg-speed" data-mode="speed" type="button">SPEED</button>
-              </div>
+              <svg class="radial-dial-svg" viewBox="0 0 320 320" aria-label="Radial mode dial">
+                <defs>
+                  <path id="arc-queue"   d="M 112 24 A 144 144 0 0 1 208 24" />
+                  <path id="arc-routing" d="M 224 32 A 144 144 0 0 1 292 126" />
+                  <path id="arc-shuffle" d="M 218 286 A 144 144 0 0 1 102 286" />
+                  <path id="arc-repeat"  d="M 28 194 A 144 144 0 0 1 28 126" />
+                  <path id="arc-speed"   d="M 36 106 A 144 144 0 0 1 98 34" />
+                </defs>
+                <!-- Outer bezel ring -->
+                <circle cx="160" cy="160" r="154" class="dial-bezel" />
+                <!-- 5 interactive arc segments -->
+                <g class="dial-seg active" data-mode="queue" role="button" tabindex="0">
+                  <path d="M 105 22 A 146 146 0 0 1 215 22" class="dial-arc" />
+                  <text class="dial-text"><textPath href="#arc-queue" startOffset="50%" text-anchor="middle">QUEUE</textPath></text>
+                </g>
+                <g class="dial-seg" data-mode="routing" role="button" tabindex="0">
+                  <path d="M 227 29 A 146 146 0 0 1 296 128" class="dial-arc" />
+                  <text class="dial-text"><textPath href="#arc-routing" startOffset="50%" text-anchor="middle">ROUTING</textPath></text>
+                </g>
+                <g class="dial-seg" data-mode="shuffle" role="button" tabindex="0">
+                  <path d="M 222 290 A 146 146 0 0 1 98 290" class="dial-arc" />
+                  <text class="dial-text"><textPath href="#arc-shuffle" startOffset="50%" text-anchor="middle">SHUFFLE</textPath></text>
+                </g>
+                <g class="dial-seg" data-mode="repeat" role="button" tabindex="0">
+                  <path d="M 22 204 A 146 146 0 0 1 22 116" class="dial-arc" />
+                  <text class="dial-text"><textPath href="#arc-repeat" startOffset="50%" text-anchor="middle">REPEAT</textPath></text>
+                </g>
+                <g class="dial-seg" data-mode="speed" role="button" tabindex="0">
+                  <path d="M 30 104 A 146 146 0 0 1 94 29" class="dial-arc" />
+                  <text class="dial-text"><textPath href="#arc-speed" startOffset="50%" text-anchor="middle">SPEED</textPath></text>
+                </g>
+              </svg>
 
               <div class="platter-well">
                 <div class="vinyl-platter" id="vinyl-disc">
@@ -114,7 +139,7 @@
               </div>
             </div>
 
-            <!-- Right-mounted S-Curved Tonearm (Click to Play / Pause) -->
+            <!-- Right-mounted S-Curved Metallic SVG Tonearm (Click to Play / Pause) -->
             <div class="tonearm-zone">
               <span class="status-pill" id="playback-pill">
                 <span class="status-dot"></span>
@@ -128,14 +153,38 @@
                 title="Click tonearm to Play / Pause"
                 aria-label="Tonearm play or pause switch"
               >
-                <span class="tonearm-base">
-                  <span class="tonearm-gimbal"></span>
-                </span>
-                <span class="tonearm-arm">
-                  <span class="tonearm-counterweight"></span>
-                  <span class="tonearm-tube"></span>
-                  <span class="tonearm-headshell"></span>
-                </span>
+                <svg class="tonearm-svg" viewBox="0 0 130 230" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="armChrome" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stop-color="#E5E7EB" />
+                      <stop offset="45%" stop-color="#9CA3AF" />
+                      <stop offset="100%" stop-color="#6B7280" />
+                    </linearGradient>
+                    <radialGradient id="gimbalBase" cx="40%" cy="35%" r="65%">
+                      <stop offset="0%" stop-color="#4B4E57" />
+                      <stop offset="70%" stop-color="#222428" />
+                      <stop offset="100%" stop-color="#0B0C0E" />
+                    </radialGradient>
+                  </defs>
+                  <!-- Gimbal base -->
+                  <circle cx="90" cy="40" r="28" fill="url(#gimbalBase)" stroke="#3F424A" stroke-width="1.5" />
+                  <circle cx="90" cy="40" r="14" fill="#0B0C0E" stroke="#4B4E57" stroke-width="1.5" />
+                  <!-- Rotating Arm Group (pivot at 90, 40) -->
+                  <g class="tonearm-arm">
+                    <!-- Counterweight -->
+                    <rect x="81" y="4" width="18" height="18" rx="3" fill="url(#armChrome)" stroke="#2E3138" />
+                    <!-- S-Curved metallic tube -->
+                    <path d="M 90 40 L 82 124 C 79 148 64 166 36 184 L 24 194" fill="none" stroke="url(#armChrome)" stroke-width="7" stroke-linecap="round" />
+                    <path d="M 90 40 L 82 124 C 79 148 64 166 36 184 L 24 194" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" stroke-linecap="round" />
+                    <!-- Headshell & stylus -->
+                    <g transform="translate(20, 194) rotate(36)">
+                      <rect x="-7" y="-4" width="14" height="24" rx="2" fill="#222428" stroke="#9CA3AF" stroke-width="1" />
+                      <line x1="7" y1="6" x2="13" y2="2" stroke="#D1D5DB" stroke-width="1.5" stroke-linecap="round" />
+                    </g>
+                    <!-- Pivot cap -->
+                    <circle cx="90" cy="40" r="7" fill="url(#armChrome)" stroke="#0B0C0E" stroke-width="1.5" />
+                  </g>
+                </svg>
               </button>
             </div>
           </div>

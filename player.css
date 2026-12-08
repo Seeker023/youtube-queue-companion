@@ -406,56 +406,67 @@ input[type="text"]:focus {
   font-weight: 700;
 }
 
-/* Radial Mode Dial + Platter Well */
+/* Radial Mode Dial (Curved SVG) + Platter Well */
 .dial-turntable-wrap {
   position: relative;
-  width: 296px;
-  height: 296px;
+  width: 316px;
+  height: 316px;
   margin: 0 auto;
   display: grid;
   place-items: center;
 }
 
-.radial-dial {
+.radial-dial-svg {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
-  background: var(--well);
-  border: 1px solid var(--border);
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.9);
+  width: 100%;
+  height: 100%;
+}
+
+.dial-bezel {
+  fill: var(--well);
+  stroke: var(--border);
+  stroke-width: 1.5;
 }
 
 .dial-seg {
-  position: absolute;
-  background: var(--raised);
-  color: var(--amber);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  border-radius: 999px;
-  padding: 3px 9px;
+  cursor: pointer;
+}
+
+.dial-arc {
+  fill: none;
+  stroke: rgba(245, 158, 11, 0.35);
+  stroke-width: 18;
+  stroke-linecap: butt;
+  transition: stroke 0.2s ease, filter 0.2s ease;
+}
+
+.dial-seg:hover .dial-arc {
+  stroke: rgba(245, 158, 11, 0.65);
+}
+
+.dial-seg.active .dial-arc {
+  stroke: rgba(56, 189, 248, 0.25);
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.55));
+}
+
+.dial-text {
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  letter-spacing: 0.14em;
+  fill: var(--amber);
+  pointer-events: none;
 }
 
-.dial-seg.active {
-  color: var(--cyan);
-  border-color: var(--cyan);
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+.dial-seg.active .dial-text {
+  fill: var(--cyan);
 }
-
-.seg-queue   { top: 6px; left: 50%; transform: translateX(-50%); }
-.seg-routing { top: 34%; right: -6px; transform: rotate(62deg); }
-.seg-shuffle { bottom: 18%; right: 6px; transform: rotate(-48deg); }
-.seg-repeat  { bottom: 18%; left: 6px; transform: rotate(48deg); }
-.seg-speed   { top: 34%; left: -4px; transform: rotate(-62deg); }
 
 .platter-well {
   position: relative;
-  width: 232px;
-  height: 232px;
+  width: 242px;
+  height: 242px;
   border-radius: 50%;
   background: var(--well);
   border: 2px solid #2A2C32;
@@ -463,6 +474,7 @@ input[type="text"]:focus {
   display: grid;
   place-items: center;
   z-index: 2;
+  pointer-events: none;
 }
 
 .vinyl-platter {
@@ -572,79 +584,28 @@ input[type="text"]:focus {
 
 .tonearm-assembly {
   position: relative;
-  width: 84px;
-  height: 214px;
-  margin-top: 12px;
+  width: 130px;
+  height: 230px;
+  margin-top: 8px;
+  margin-left: -34px;
   background: none;
   border: none;
   padding: 0;
   cursor: pointer;
+  z-index: 4;
 }
 
-.tonearm-base {
-  position: absolute;
-  top: 6px;
-  right: 10px;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--metal);
-  border: 1px solid var(--border);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6);
-  display: grid;
-  place-items: center;
-}
-
-.tonearm-gimbal {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--well);
-  border: 2px solid var(--border);
+.tonearm-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(2px 6px 10px rgba(0, 0, 0, 0.65));
 }
 
 .tonearm-arm {
-  position: absolute;
-  top: 28px;
-  right: 30px;
-  width: 8px;
-  height: 164px;
-  transform-origin: top center;
+  transform-origin: 90px 40px;
   transform: rotate(0deg);
   transition: transform 700ms ease-out;
-}
-
-.tonearm-counterweight {
-  position: absolute;
-  top: -18px;
-  left: -5px;
-  width: 18px;
-  height: 16px;
-  border-radius: 3px;
-  background: var(--metal);
-  border: 1px solid var(--border);
-}
-
-.tonearm-tube {
-  display: block;
-  width: 6px;
-  height: 142px;
-  margin: 0 auto;
-  border-radius: 3px;
-  background: var(--arm-metal);
-  box-shadow: 2px 4px 10px rgba(0, 0, 0, 0.5);
-}
-
-.tonearm-headshell {
-  position: absolute;
-  bottom: -4px;
-  left: -5px;
-  width: 16px;
-  height: 24px;
-  border-radius: 3px;
-  background: #222428;
-  border: 1px solid var(--border);
-  transform: rotate(16deg);
 }
 
 /* OLED Transport Strip */

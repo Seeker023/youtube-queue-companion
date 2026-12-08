@@ -2,6 +2,12 @@
 
 All notable changes to **YouTube Queue Companion** are documented in this file.
 
+## [1.1.2] — 2026-12-08
+### Figma & Precision SVG Upgrade
+- **Figma Design File:** Created editable hardware deck in Figma (`https://www.figma.com/design/5BXHhdhNs77VdJUCTq4L4F`).
+- **Curved SVG Radial Mode Dial (`player.html`, `player.css`):** Upgraded the 5-mode dial (`QUEUE`, `ROUTING`, `SHUFFLE`, `REPEAT`, `SPEED`) to true curved SVG arc segments with `<textPath>` labels and glowing cyan/amber strokes.
+- **Metallic S-Curved SVG Tonearm (`player.html`, `player.css`):** Replaced straight CSS rectangles with a chrome-gradient S-curved SVG tonearm, gimbal base, counterweight, and angled headshell.
+
 ## [1.1.1] — 2026-12-08
 ### Performance & Responsiveness
 - **Optimistic UI Updates (`player.js`):** Clicking Play/Pause, Tonearm, or any queued track now updates the turntable spin, tonearm angle, equalizer, and active track highlight immediately while reconciling with `background.js`.
