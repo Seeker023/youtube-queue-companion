@@ -1,15 +1,21 @@
 const DEFAULT_STATE = {
+  schemaVersion: 1,
   queue: [],
   currentIndex: 0,
+  history: [],
   isPlaying: false,
   shuffle: false,
-  repeat: 'off' // 'off' | 'all' | 'one'
+  repeat: 'off', // 'off' | 'all' | 'one'
+  playbackRate: 1.0
 };
 
 let state = { ...DEFAULT_STATE };
 let playlists = [];
 let dragSourceIndex = null;
 let toastTimer = null;
+let liveDuration = 0;
+let liveCurrentTime = 0;
+let isScrubbing = false;
 
 // DOM elements
 const heroStage = document.getElementById('hero-stage');
@@ -39,18 +45,59 @@ const ytTabsListEl = document.getElementById('yt-tabs-list');
 const refreshTabsBtn = document.getElementById('refresh-tabs-btn');
 const vinylDisc = document.getElementById('vinyl-disc');
 const tonearm = document.getElementById('tonearm');
+const tonearmArm = tonearm.querySelector('.tonearm-arm');
 const brandLed = document.getElementById('brand-led');
 const playbackPill = document.getElementById('playback-pill');
 const playbackStatusText = document.getElementById('playback-status-text');
 const trackCounter = document.getElementById('track-counter');
 const themeToggleBtn = document.getElementById('theme-toggle-btn');
 const themeLabel = document.getElementById('theme-label');
-const seekBar = document.getElementById('seek-bar');
 const timeCurrentEl = document.getElementById('time-current');
 const timeRemainingEl = document.getElementById('time-remaining');
+const waveformEl = document.getElementById('waveform-scrubber');
+const speedFader = document.getElementById('speed-fader');
+const speedReadout = document.getElementById('speed-readout');
+const routingBay = document.getElementById('routing-bay');
 
-let liveDuration = 0;
-let isScrubbing = false;
+const ICON_PLAY = '<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 4.75a1.25 1.25 0 0 1 1.9-.1l11.25 7.25a1.25 1.25 0 0 1 0 2.1L7.9 21.25A1.25 1.25 0 0 1 6 20.2z"/></svg>';
+const ICON_PAUSE = '<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect width="5" height="16" x="5" y="4" rx="1.2"/><rect width="5" height="16" x="14" y="4" rx="1.2"/></g></svg>';
+const ICON_REPEAT = '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m17 2l4 4l-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4l4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></g></svg>';
+const ICON_REPEAT_1 = '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m17 2l4 4l-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4l4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3m8-8h1v4"/></g></svg>';
+const ICON_UP = '<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m5 12l7-7l7 7m-7 7V5"/></svg>';
+const ICON_DOWN = '<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14m7-7l-7 7l-7-7"/></svg>';
+const ICON_X = '<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/></svg>';
+
+const VIDEO_ID_RE = /^[\w-]{11}$/;
+const WAVEFORM_HEIGHTS = [
+  35, 60, 45, 85, 70, 50, 95, 65, 40, 80, 90, 55, 75, 45, 85, 60,
+  100, 70, 50, 80, 65, 90, 45, 75, 85, 55, 65, 95, 50, 70, 80, 40,
+  65, 85, 55, 75, 90, 60, 45, 70, 55, 40
+];
+
+function buildWaveform() {
+  waveformEl.innerHTML = '';
+  WAVEFORM_HEIGHTS.forEach((h) => {
+    const bar = document.createElement('span');
+    bar.className = 'wf-bar';
+    bar.style.height = `${h}%`;
+    waveformEl.appendChild(bar);
+  });
+}
+
+function updateWaveformProgress(current, duration) {
+  const pct = duration > 0 ? Math.max(0, Math.min(1, current / duration)) : 0;
+  const bars = waveformEl.querySelectorAll('.wf-bar');
+  const activeCount = Math.round(pct * bars.length);
+  bars.forEach((b, i) => b.classList.toggle('played', i < activeCount));
+  waveformEl.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
+
+  if (state.isPlaying && state.queue.length > 0) {
+    const angle = 8 + pct * 14;
+    tonearmArm.style.transform = `rotate(${angle.toFixed(1)}deg)`;
+  } else {
+    tonearmArm.style.transform = 'rotate(0deg)';
+  }
+}
 
 function formatClock(sec) {
   if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -60,22 +107,12 @@ function formatClock(sec) {
   return `${m}:${String(rem).padStart(2, '0')}`;
 }
 
-const ICON_PLAY = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 4.75a1.25 1.25 0 0 1 1.9-.1l11.25 7.25a1.25 1.25 0 0 1 0 2.1L7.9 21.25A1.25 1.25 0 0 1 6 20.2z"/></svg>';
-const ICON_PAUSE = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect width="5" height="16" x="5" y="4" rx="1.2"/><rect width="5" height="16" x="14" y="4" rx="1.2"/></g></svg>';
-const ICON_REPEAT = '<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m17 2l4 4l-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4l4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></g></svg>';
-const ICON_REPEAT_1 = '<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m17 2l4 4l-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4l4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3m8-8h1v4"/></g></svg>';
-const ICON_UP = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m5 12l7-7l7 7m-7 7V5"/></svg>';
-const ICON_DOWN = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14m7-7l-7 7l-7-7"/></svg>';
-const ICON_X = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/></svg>';
-
 function showToast(msg) {
   statusToast.textContent = msg;
   statusToast.classList.add('visible');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => statusToast.classList.remove('visible'), 2600);
 }
-
-const VIDEO_ID_RE = /^[\w-]{11}$/;
 
 function parseYouTubeId(input) {
   const trimmed = (input || '').trim();
@@ -232,23 +269,30 @@ function renderControls() {
   const current = state.queue[state.currentIndex];
   const total = state.queue.length;
   const activePlaying = Boolean(current && state.isPlaying);
+  const rate = typeof state.playbackRate === 'number' ? state.playbackRate : 1.0;
+
   npTitle.textContent = current ? current.title : 'Nothing playing';
   npChannel.textContent = current ? current.channel : 'Add a video to start';
 
   playPauseBtn.innerHTML = state.isPlaying ? ICON_PAUSE : ICON_PLAY;
+  vinylDisc.style.animationDuration = `${(3.6 / rate).toFixed(2)}s`;
   vinylDisc.classList.toggle('spinning', activePlaying);
-  tonearm.classList.toggle('engaged', activePlaying);
-  brandLed.classList.toggle('live', activePlaying);
   playbackPill.classList.toggle('playing', activePlaying);
   playbackStatusText.textContent = current ? (state.isPlaying ? 'PLAYING' : 'PAUSED') : 'STANDBY';
   trackCounter.textContent = total > 0
     ? `${String(state.currentIndex + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`
     : '00 / 00';
 
+  const faderVal = (rate - 0.5) / 0.075 - 10;
+  speedFader.value = String(faderVal);
+  speedReadout.textContent = `${rate.toFixed(2)}x`;
+
   shuffleBtn.classList.toggle('active', state.shuffle);
   repeatBtn.classList.toggle('active', state.repeat !== 'off');
   repeatBtn.innerHTML = state.repeat === 'one' ? ICON_REPEAT_1 : ICON_REPEAT;
   repeatBtn.title = `Repeat: ${state.repeat.toUpperCase()} (R)`;
+
+  updateWaveformProgress(liveCurrentTime, liveDuration);
 }
 
 function renderQueue() {
@@ -265,8 +309,9 @@ function renderQueue() {
   }
 
   state.queue.forEach((track, index) => {
+    const isCurrent = index === state.currentIndex;
     const li = document.createElement('li');
-    li.className = `track-item ${index === state.currentIndex ? 'current' : ''}`;
+    li.className = `track-item ${isCurrent ? 'current' : ''}`;
     li.draggable = true;
 
     li.addEventListener('dragstart', () => {
@@ -285,6 +330,10 @@ function renderQueue() {
     });
 
     const num = String(index + 1).padStart(2, '0');
+    const eqHtml = isCurrent
+      ? `<span class="mini-eq ${state.isPlaying ? 'playing' : ''}" aria-hidden="true"><span></span><span></span><span></span><span></span></span>`
+      : '';
+
     li.innerHTML = `
       <span class="track-num">${num}</span>
       <img class="track-thumb" src="${track.thumbnail}" alt="" />
@@ -292,6 +341,7 @@ function renderQueue() {
         <div class="track-title"></div>
         <div class="track-channel"></div>
       </div>
+      ${eqHtml}
       <div class="track-actions">
         <button class="mini-btn" data-act="up" type="button" title="Move up" aria-label="Move up">${ICON_UP}</button>
         <button class="mini-btn" data-act="down" type="button" title="Move down" aria-label="Move down">${ICON_DOWN}</button>
@@ -312,7 +362,11 @@ function renderQueue() {
         if (act === 'remove') removeTrack(index);
         return;
       }
-      chrome.runtime.sendMessage({ type: 'PLAY_INDEX', index, focusTab: false });
+      chrome.runtime.sendMessage({ type: 'PLAY_INDEX', index, focusTab: false }, (res) => {
+        if (chrome.runtime.lastError || !res?.ok) {
+          showToast(res?.error || 'Could not play selected track');
+        }
+      });
     });
 
     queueListEl.appendChild(li);
@@ -379,11 +433,11 @@ function renderPlaylists() {
         <span class="playlist-meta">${pl.tracks.length} tracks</span>
       </div>
       <div class="playlist-actions">
-        <button class="btn btn-sm btn-primary" data-pl="play">Play</button>
-        <button class="btn btn-sm btn-ghost" data-pl="append">+ Queue</button>
-        <button class="btn btn-sm btn-ghost" data-pl="add-current">+ Current</button>
-        <button class="btn btn-sm btn-ghost" data-pl="yt">Save on YT</button>
-        <button class="btn btn-sm btn-ghost" data-pl="delete">Delete</button>
+        <button class="btn btn-sm btn-coral" data-pl="play" type="button">PLAY</button>
+        <button class="btn btn-sm btn-tactile" data-pl="append" type="button">+ QUEUE</button>
+        <button class="btn btn-sm btn-tactile" data-pl="add-current" type="button">+ CURRENT</button>
+        <button class="btn btn-sm btn-tactile" data-pl="yt" type="button">SAVE ON YT</button>
+        <button class="btn btn-sm btn-tactile" data-pl="delete" type="button">DELETE</button>
       </div>
     `;
     card.querySelector('.playlist-name').textContent = pl.name;
@@ -395,7 +449,7 @@ function renderPlaylists() {
 
       if (act === 'play') {
         if (pl.tracks.length === 0) return showToast('Playlist is empty');
-        await persistState({ queue: [...pl.tracks], currentIndex: 0, isPlaying: true });
+        await persistState({ queue: [...pl.tracks], currentIndex: 0, history: [], isPlaying: true });
         chrome.runtime.sendMessage({ type: 'PLAY_INDEX', index: 0, focusTab: false });
         showToast(`Playing "${pl.name}"`);
       } else if (act === 'append') {
@@ -428,7 +482,7 @@ function renderAll() {
   renderQueue();
 }
 
-// Event listeners
+// Transport & Scrubber listeners
 function sendTransportCommand(type) {
   if (state.queue.length === 0) {
     showToast('Queue is empty');
@@ -454,14 +508,71 @@ tonearm.addEventListener('click', () => sendTransportCommand('PLAYER_TOGGLE'));
 nextBtn.addEventListener('click', () => sendTransportCommand('PLAYER_NEXT'));
 prevBtn.addEventListener('click', () => sendTransportCommand('PLAYER_PREV'));
 
-seekBar.addEventListener('pointerdown', () => { isScrubbing = true; });
-seekBar.addEventListener('pointerup', () => { isScrubbing = false; });
-seekBar.addEventListener('change', () => {
+function seekToPointer(clientX) {
+  if (liveDuration <= 0) {
+    showToast('Start playback on a YouTube tab to scrub');
+    return;
+  }
+  const rect = waveformEl.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  const target = ratio * liveDuration;
+  liveCurrentTime = target;
+  timeCurrentEl.textContent = formatClock(target);
+  timeRemainingEl.textContent = `-${formatClock(Math.max(0, liveDuration - target))}`;
+  updateWaveformProgress(target, liveDuration);
+
+  chrome.runtime.sendMessage({ type: 'SEEK_VIDEO', time: target }, (res) => {
+    if (chrome.runtime.lastError || !res?.ok) {
+      showToast('Could not seek active YouTube tab');
+    }
+  });
+}
+
+waveformEl.addEventListener('pointerdown', (e) => {
+  isScrubbing = true;
+  seekToPointer(e.clientX);
+});
+window.addEventListener('pointerup', () => {
   isScrubbing = false;
-  if (liveDuration <= 0) return;
-  const target = (Number(seekBar.value) / 100) * liveDuration;
-  chrome.runtime.sendMessage({ type: 'SEEK_VIDEO', time: target }, () => {
+});
+
+// Speed Fader (-10..+10 -> 0.5x..2.0x)
+function applySpeedFromFader(val) {
+  const rate = Number((0.5 + (val + 10) * 0.075).toFixed(2));
+  speedReadout.textContent = `${rate.toFixed(2)}x`;
+  chrome.runtime.sendMessage({ type: 'SET_PLAYBACK_RATE', rate }, () => {
     void chrome.runtime.lastError;
+  });
+}
+
+speedFader.addEventListener('input', () => {
+  applySpeedFromFader(Number(speedFader.value));
+});
+
+speedFader.addEventListener('dblclick', () => {
+  speedFader.value = '0';
+  applySpeedFromFader(0);
+  showToast('Speed reset to 1.00x');
+});
+
+// Radial Mode Dial
+document.querySelectorAll('.dial-seg').forEach((seg) => {
+  seg.addEventListener('click', () => {
+    document.querySelectorAll('.dial-seg').forEach((s) => s.classList.remove('active'));
+    seg.classList.add('active');
+    const mode = seg.dataset.mode;
+    if (mode === 'queue') {
+      document.querySelector('.rack-tab[data-tab="queue"]')?.click();
+    } else if (mode === 'routing') {
+      routingBay.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      refreshYouTubeTabs();
+    } else if (mode === 'shuffle') {
+      shuffleBtn.click();
+    } else if (mode === 'repeat') {
+      repeatBtn.click();
+    } else if (mode === 'speed') {
+      speedFader.focus();
+    }
   });
 });
 
@@ -515,21 +626,21 @@ async function refreshYouTubeTabs() {
         <span class="yt-tab-title"></span>
         ${
           tab.isQueueTab
-            ? '<span class="yt-tab-badge">Active Queue Tab</span>'
-            : '<button class="btn btn-sm btn-hw" type="button">Play Queue Here</button>'
+            ? '<span class="yt-tab-badge">ACTIVE QUEUE TAB</span>'
+            : '<button class="btn btn-sm btn-tactile" type="button">ROUTE HERE</button>'
         }
       `;
       li.querySelector('.yt-tab-title').textContent = tab.title || tab.url;
 
       const btn = li.querySelector('button');
       if (btn) {
-        btn.addEventListener('click', async () => {
-          await chrome.storage.local.set({ ytqPlayerTabId: tab.id });
+        btn.addEventListener('click', () => {
           chrome.runtime.sendMessage({ type: 'SET_PLAYER_TAB', tabId: tab.id }, () => {
             void chrome.runtime.lastError;
+            showToast('Switched queue target tab (current video will finish first)');
+            refreshYouTubeTabs();
+            pollTelemetry();
           });
-          showToast('Switched queue target tab (current video will finish first)');
-          refreshYouTubeTabs();
         });
       }
 
@@ -607,16 +718,16 @@ newPlaylistForm.addEventListener('submit', async (e) => {
 });
 
 clearQueueBtn.addEventListener('click', () => {
-  persistState({ queue: [], currentIndex: 0, isPlaying: false });
+  persistState({ queue: [], currentIndex: 0, history: [], isPlaying: false });
 });
 
 openYtPlaylistBtn.addEventListener('click', () => {
   openOnYouTube(state.queue, 'Queue');
 });
 
-document.querySelectorAll('.tab-btn').forEach((btn) => {
+document.querySelectorAll('.rack-tab').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab-btn').forEach((b) => {
+    document.querySelectorAll('.rack-tab').forEach((b) => {
       b.classList.remove('active');
       b.setAttribute('aria-selected', 'false');
     });
@@ -676,18 +787,18 @@ function pollTelemetry() {
   chrome.runtime.sendMessage({ type: 'GET_PLAYER_TELEMETRY' }, (res) => {
     if (chrome.runtime.lastError || !res || !res.ok) return;
     liveDuration = res.duration || 0;
+    liveCurrentTime = res.currentTime || 0;
     if (!isScrubbing) {
-      timeCurrentEl.textContent = formatClock(res.currentTime);
-      const rem = Math.max(0, liveDuration - (res.currentTime || 0));
+      timeCurrentEl.textContent = formatClock(liveCurrentTime);
+      const rem = Math.max(0, liveDuration - liveCurrentTime);
       timeRemainingEl.textContent = `-${formatClock(rem)}`;
-      if (liveDuration > 0) {
-        seekBar.value = String(((res.currentTime || 0) / liveDuration) * 100);
-      }
+      updateWaveformProgress(liveCurrentTime, liveDuration);
     }
   });
 }
 
 async function init() {
+  buildWaveform();
   const [localData, loadedPlaylists] = await Promise.all([
     chrome.storage.local.get(['ytqState', 'ytqTheme']),
     loadSyncPlaylists()

@@ -5,7 +5,8 @@ const DEFAULT_STATE = {
   history: [],
   isPlaying: false,
   shuffle: false,
-  repeat: 'off' // 'off' | 'all' | 'one'
+  repeat: 'off', // 'off' | 'all' | 'one'
+  playbackRate: 1.0
 };
 
 const VIDEO_ID_RE = /^[\w-]{11}$/;
@@ -270,28 +271,39 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
           let nextPlaying = !state.isPlaying;
           let toggled = false;
+          let hasVideo = false;
           if (chrome.scripting && chrome.scripting.executeScript) {
             try {
               const results = await chrome.scripting.executeScript({
                 target: { tabId: tab.id },
                 func: () => {
                   const v = document.querySelector('video.html5-main-video') || document.querySelector('video');
-                  if (!v) return null;
+                  if (!v) return { hasVideo: false };
                   if (v.paused) {
                     v.play().catch(() => {});
-                    return true;
+                    return { hasVideo: true, playing: true };
                   }
                   v.pause();
-                  return false;
+                  return { hasVideo: true, playing: false };
                 }
               });
-              if (results && results[0] && typeof results[0].result === 'boolean') {
-                nextPlaying = results[0].result;
+              const res = results && results[0] && results[0].result;
+              if (res && res.hasVideo) {
+                hasVideo = true;
+                nextPlaying = Boolean(res.playing);
                 toggled = true;
               }
             } catch {
-              // Fallback to sendMessage below
+              // Fallback below
             }
+          }
+
+          if (!hasVideo && !toggled) {
+            // Selected tab has no <video> (e.g., YouTube Home/Search) -> load currentTrack there
+            await saveQueueState({ ...state, isPlaying: true });
+            await playTrackInYouTubeTab(currentTrack, Boolean(message.focusTab));
+            sendResponse({ ok: true, isPlaying: true });
+            break;
           }
 
           if (!toggled) {
@@ -504,23 +516,45 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         case 'SEEK_VIDEO': {
           const tab = await getPlayerTab();
           if (!tab || !chrome.scripting?.executeScript) {
-            sendResponse({ ok: false });
+            sendResponse({ ok: false, error: 'No active YouTube tab' });
             break;
           }
           const targetTime = Number(message.time);
           if (!Number.isFinite(targetTime) || targetTime < 0) {
-            sendResponse({ ok: false });
+            sendResponse({ ok: false, error: 'Invalid seek time' });
             break;
           }
-          await chrome.scripting.executeScript({
+          const results = await chrome.scripting.executeScript({
             target: { tabId: tab.id },
             args: [targetTime],
             func: (t) => {
               const v = document.querySelector('video.html5-main-video') || document.querySelector('video');
-              if (v) v.currentTime = t;
+              if (!v) return false;
+              v.currentTime = t;
+              return true;
             }
-          }).catch(() => {});
-          sendResponse({ ok: true });
+          }).catch(() => null);
+          const sought = Boolean(results && results[0] && results[0].result);
+          sendResponse({ ok: sought });
+          break;
+        }
+
+        case 'SET_PLAYBACK_RATE': {
+          const rate = Math.max(0.5, Math.min(2.0, Number(message.rate) || 1.0));
+          const state = await getQueueState();
+          await saveQueueState({ ...state, playbackRate: rate });
+          const tab = await getPlayerTab();
+          if (tab && chrome.scripting?.executeScript) {
+            await chrome.scripting.executeScript({
+              target: { tabId: tab.id },
+              args: [rate],
+              func: (r) => {
+                const v = document.querySelector('video.html5-main-video') || document.querySelector('video');
+                if (v) v.playbackRate = r;
+              }
+            }).catch(() => {});
+          }
+          sendResponse({ ok: true, playbackRate: rate });
           break;
         }
 

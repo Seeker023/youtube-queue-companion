@@ -326,6 +326,17 @@
     hookedVideo = video;
     endedFiredForSrc = false;
 
+    if (isCompanionPlayerTab()) {
+      safeStorageGet(['ytqState'], (data) => {
+        if (data.ytqState && typeof data.ytqState.playbackRate === 'number') {
+          video.playbackRate = data.ytqState.playbackRate;
+        }
+      });
+      if (video.paused) {
+        video.play().catch(() => {});
+      }
+    }
+
     function triggerTrackEnded() {
       const moviePlayer = document.getElementById('movie_player');
       const isAd = moviePlayer && moviePlayer.classList.contains('ad-showing');

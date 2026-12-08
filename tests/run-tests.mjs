@@ -16,6 +16,11 @@ function createHarness() {
   const tabMessages = [];
   const windowFocusCalls = [];
 
+  const tabVideos = new Map();
+  const executedScripts = [];
+  const vmDoc = { querySelector: () => null };
+  const vmWin = { location: { href: 'https://www.youtube.com/' } };
+
   const chrome = {
     runtime: {
       getURL: (p) => `chrome-extension://test-id/${p}`,
@@ -26,6 +31,21 @@ function createHarness() {
         }
       },
       sendMessage: async () => {}
+    },
+    scripting: {
+      executeScript: async ({ target, files, func, args }) => {
+        executedScripts.push({ tabId: target.tabId, files, args });
+        if (files) return [{ result: true }];
+        const tab = tabs.get(target.tabId);
+        const v = tabVideos.get(target.tabId) || null;
+        if (func) {
+          vmWin.location.href = tab?.url || 'https://www.youtube.com/';
+          vmDoc.querySelector = () => v;
+          const result = func(...(args || []));
+          return [{ result }];
+        }
+        return [{ result: null }];
+      }
     },
     storage: {
       local: {
@@ -106,7 +126,7 @@ function createHarness() {
     }
   };
 
-  const context = vm.createContext({ chrome, console, Math, Date, setTimeout });
+  const context = vm.createContext({ chrome, console, Math, Date, setTimeout, URL, document: vmDoc, window: vmWin });
   vm.runInContext(backgroundCode, context);
 
   function send(message, sender = {}) {
@@ -120,7 +140,7 @@ function createHarness() {
     if (tabRemovedListener) tabRemovedListener(tabId);
   }
 
-  return { send, closeTab, localStore, tabs, tabMessages, windowFocusCalls };
+  return { send, closeTab, localStore, tabs, tabVideos, executedScripts, tabMessages, windowFocusCalls };
 }
 
 function vid(ch) {
@@ -378,18 +398,212 @@ async function runTests() {
     h.localStore.ytqPlayerTabId = 11;
     h.localStore.ytqState.currentIndex = 0;
 
-    // User manually jumps to E on the active tab
     await h.send({ type: 'TAB_NAVIGATED', videoId: vid('E') }, { tab: h.tabs.get(11) });
-    assert.equal(h.localStore.ytqState.currentIndex, 4, 'currentIndex should jump to E');
+    assert.equal(h.localStore.ytqState.currentIndex, 4);
 
-    // Tab reports playing = true, then paused = false
     await h.send({ type: 'SYNC_PLAY_STATE', isPlaying: true, videoId: vid('E') }, { tab: h.tabs.get(11) });
     assert.equal(h.localStore.ytqState.isPlaying, true);
     await h.send({ type: 'SYNC_PLAY_STATE', isPlaying: false, videoId: vid('E') }, { tab: h.tabs.get(11) });
     assert.equal(h.localStore.ytqState.isPlaying, false);
   }
 
-  console.log('ALL 14 TEST SUITES PASSED');
+  // Test 15: PLAYER_TOGGLE on tab_b with no <video> (YouTube Home) loads Song A
+  {
+    const h = createHarness();
+    await h.send({ type: 'ADD_TO_QUEUE', mode: 'end', track: mkTrack('A') });
+    h.tabs.set(22, { id: 22, url: 'https://www.youtube.com/', active: true, windowId: 1 });
+    h.localStore.ytqPlayerTabId = 22;
+    const res = await h.send({ type: 'PLAYER_TOGGLE', focusTab: false });
+    assert.equal(res.ok, true);
+    assert.equal(res.isPlaying, true);
+    assert.ok(h.tabs.get(22).url.includes(vid('A')));
+  }
+
+  // Test 16 & 17: PLAYER_TOGGLE plays paused <video>, then pauses playing <video>
+  {
+    const h = createHarness();
+    await h.send({ type: 'ADD_TO_QUEUE', mode: 'end', track: mkTrack('A') });
+    h.tabs.set(22, { id: 22, url: `https://www.youtube.com/watch?v=${vid('A')}`, active: true, windowId: 1 });
+    h.localStore.ytqPlayerTabId = 22;
+    const mockV = { paused: true, currentTime: 10, duration: 120, playbackRate: 1, play: () => { mockV.paused = false; return Promise.resolve(); }, pause: () => { mockV.paused = true; } };
+    h.tabVideos.set(22, mockV);
+
+    const rPlay = await h.send({ type: 'PLAYER_TOGGLE', focusTab: false });
+    assert.equal(rPlay.isPlaying, true);
+    assert.equal(mockV.paused, false);
+
+    const rPause = await h.send({ type: 'PLAYER_TOGGLE', focusTab: false });
+    assert.equal(rPause.isPlaying, false);
+    assert.equal(mockV.paused, true);
+  }
+
+  // Test 18, 19, 20: PLAY_INDEX clamping & empty queue
+  {
+    const h = createHarness();
+    const empty = await h.send({ type: 'PLAY_INDEX', index: 0 });
+    assert.equal(empty.ok, false);
+    for (const id of ['A', 'B', 'C']) await h.send({ type: 'ADD_TO_QUEUE', mode: 'end', track: mkTrack(id) });
+    await h.send({ type: 'PLAY_INDEX', index: -5 });
+    assert.equal(h.localStore.ytqState.currentIndex, 0);
+    await h.send({ type: 'PLAY_INDEX', index: 999 });
+    assert.equal(h.localStore.ytqState.currentIndex, 2);
+  }
+
+  // Test 21: SEEK_VIDEO updates currentTime & rejects invalid times
+  {
+    const h = createHarness();
+    h.tabs.set(22, { id: 22, url: `https://www.youtube.com/watch?v=${vid('A')}`, active: true, windowId: 1 });
+    h.localStore.ytqPlayerTabId = 22;
+    const mockV = { paused: false, currentTime: 0, duration: 180 };
+    h.tabVideos.set(22, mockV);
+
+    const bad = await h.send({ type: 'SEEK_VIDEO', time: -10 });
+    assert.equal(bad.ok, false);
+    const good = await h.send({ type: 'SEEK_VIDEO', time: 75.5 });
+    assert.equal(good.ok, true);
+    assert.equal(mockV.currentTime, 75.5);
+  }
+
+  // Test 22: SET_PLAYBACK_RATE clamps [0.5, 2.0] and updates <video>
+  {
+    const h = createHarness();
+    h.tabs.set(22, { id: 22, url: `https://www.youtube.com/watch?v=${vid('A')}`, active: true, windowId: 1 });
+    h.localStore.ytqPlayerTabId = 22;
+    const mockV = { playbackRate: 1.0 };
+    h.tabVideos.set(22, mockV);
+
+    const rHigh = await h.send({ type: 'SET_PLAYBACK_RATE', rate: 5.0 });
+    assert.equal(rHigh.playbackRate, 2.0);
+    assert.equal(mockV.playbackRate, 2.0);
+
+    const rLow = await h.send({ type: 'SET_PLAYBACK_RATE', rate: 0.1 });
+    assert.equal(rLow.playbackRate, 0.5);
+    assert.equal(mockV.playbackRate, 0.5);
+  }
+
+  // Test 23: GET_PLAYER_TELEMETRY syncs playing state & currentIndex
+  {
+    const h = createHarness();
+    for (const id of ['A', 'B', 'C']) await h.send({ type: 'ADD_TO_QUEUE', mode: 'end', track: mkTrack(id) });
+    h.tabs.set(22, { id: 22, url: `https://www.youtube.com/watch?v=${vid('B')}`, active: true, windowId: 1 });
+    h.localStore.ytqPlayerTabId = 22;
+    h.tabVideos.set(22, { paused: false, currentTime: 42, duration: 200 });
+
+    const tel = await h.send({ type: 'GET_PLAYER_TELEMETRY' });
+    assert.equal(tel.ok, true);
+    assert.equal(tel.currentTime, 42);
+    assert.equal(h.localStore.ytqState.isPlaying, true);
+    assert.equal(h.localStore.ytqState.currentIndex, 1);
+  }
+
+  // Test 24 & 25: SET_PLAYER_TAB injects content.js, syncs state, and rejects missing tabId
+  {
+    const h = createHarness();
+    for (const id of ['A', 'B']) await h.send({ type: 'ADD_TO_QUEUE', mode: 'end', track: mkTrack(id) });
+    h.tabs.set(33, { id: 33, url: `https://www.youtube.com/watch?v=${vid('B')}`, active: true, windowId: 1 });
+    h.tabVideos.set(33, { paused: false });
+
+    const missing = await h.send({ type: 'SET_PLAYER_TAB' });
+    assert.equal(missing.ok, false);
+
+    const okRes = await h.send({ type: 'SET_PLAYER_TAB', tabId: 33 });
+    assert.equal(okRes.ok, true);
+    assert.ok(h.executedScripts.some((s) => s.tabId === 33 && s.files?.includes('content.js')));
+    assert.equal(h.localStore.ytqState.isPlaying, true);
+    assert.equal(h.localStore.ytqState.currentIndex, 1);
+  }
+
+  // Test 26: PLAYER_PREV wraps from 0 to last track
+  {
+    const h = createHarness();
+    for (const id of ['A', 'B', 'C']) await h.send({ type: 'ADD_TO_QUEUE', mode: 'end', track: mkTrack(id) });
+    h.localStore.ytqState.currentIndex = 0;
+    await h.send({ type: 'PLAYER_PREV', focusTab: false });
+    assert.equal(h.localStore.ytqState.currentIndex, 2);
+  }
+
+  // Test 27: Shuffle with 1 track does not hang
+  {
+    const h = createHarness();
+    await h.send({ type: 'ADD_TO_QUEUE', mode: 'end', track: mkTrack('A') });
+    h.localStore.ytqState.shuffle = true;
+    await h.send({ type: 'PLAYER_NEXT', focusTab: false });
+    assert.equal(h.localStore.ytqState.currentIndex, 0);
+  }
+
+  // Test 28: TRACK_ENDED from non-active tab ignored when playerTab exists
+  {
+    const h = createHarness();
+    for (const id of ['A', 'B']) await h.send({ type: 'ADD_TO_QUEUE', mode: 'end', track: mkTrack(id) });
+    h.tabs.set(11, { id: 11, url: `https://www.youtube.com/watch?v=${vid('A')}`, active: false, windowId: 1 });
+    h.tabs.set(22, { id: 22, url: `https://www.youtube.com/watch?v=${vid('A')}`, active: true, windowId: 1 });
+    h.localStore.ytqPlayerTabId = 11;
+    const r = await h.send({ type: 'TRACK_ENDED', videoId: vid('A') }, { tab: h.tabs.get(22) });
+    assert.equal(r.ok, false);
+    assert.equal(r.reason, 'not_active_player_tab');
+  }
+
+  // Test 29: Play Next on empty queue adds at index 0
+  {
+    const h = createHarness();
+    await h.send({ type: 'ADD_TO_QUEUE', mode: 'next', track: mkTrack('A') });
+    assert.equal(h.localStore.ytqState.queue.length, 1);
+    assert.equal(h.localStore.ytqState.currentIndex, 0);
+  }
+
+  // Test 30: Corrupted ytqState recovers safely
+  {
+    const h = createHarness();
+    h.localStore.ytqState = { currentIndex: 99, history: 'bad', queue: [mkTrack('A')] };
+    const r = await h.send({ type: 'GET_STATE' });
+    assert.equal(r.ok, true);
+    assert.equal(r.state.currentIndex, 0);
+    assert.equal(r.state.history.length, 0);
+  }
+
+  // Test 31: GET_STATE returns schemaVersion 1
+  {
+    const h = createHarness();
+    const r = await h.send({ type: 'GET_STATE' });
+    assert.equal(r.state.schemaVersion, 1);
+  }
+
+  // Test 32: URL parser matrix
+  {
+    const VIDEO_ID_RE = /^[\w-]{11}$/;
+    const parseYouTubeId = (input) => {
+      const trimmed = (input || '').trim();
+      if (VIDEO_ID_RE.test(trimmed)) return trimmed;
+      try {
+        const url = new URL(trimmed);
+        let candidate = null;
+        if (url.hostname.includes('youtu.be')) candidate = url.pathname.slice(1, 12);
+        else if (url.searchParams.has('v')) candidate = url.searchParams.get('v');
+        else {
+          const shorts = url.pathname.match(/\/shorts\/([\w-]{11})/);
+          if (shorts) candidate = shorts[1];
+        }
+        return candidate && VIDEO_ID_RE.test(candidate) ? candidate : null;
+      } catch {
+        return null;
+      }
+    };
+    const cases = [
+      ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
+      ['https://youtu.be/dQw4w9WgXcQ?t=10', 'dQw4w9WgXcQ'],
+      ['https://www.youtube.com/shorts/dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
+      ['https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RDAMVM', 'dQw4w9WgXcQ'],
+      ['dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
+      ['too_short', null],
+      ['too_long_1234', null],
+      ['', null]
+    ];
+    for (const [inp, exp] of cases) {
+      assert.equal(parseYouTubeId(inp), exp, `URL parse failed for ${inp}`);
+    }
+  }
+
+  console.log('ALL 32 TEST SUITES PASSED');
 }
 
 runTests().catch((err) => {

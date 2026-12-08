@@ -2,6 +2,17 @@
 
 All notable changes to **YouTube Queue Companion** are documented in this file.
 
+## [1.1.0] — 2026-12-08
+### "DIAL // SPIN" Hardware UI Redesign
+- **2-Column Anodized Hardware Chassis (`player.html`, `player.css`, `player.js`):**
+  - Top fascia with corner hex screws, `YT // QUEUE`, glowing green sync LED, `DotGothic16` dot-matrix `04 / 07` counter, coral-red `+ ADD`, brushed-steel `SAVE ON YT`, and sliding `OBSIDIAN / ALUMINUM` switch.
+  - Left deck with recessed turntable well, 5-mode **Radial Mode Dial** (`QUEUE`, `ROUTING`, `SHUFFLE`, `REPEAT`, `SPEED`), vertical **Pitch / Speed Fader** (`0.50x`–`2.00x`, double-click to reset `1.00x`), right-mounted clickable S-curved tonearm (rotates `8°`–`22°` with track progress), **OLED Transport Strip** with interactive 42-bar waveform scrubber, and **Output Tab Routing** bay (`ROUTE HERE` / `ACTIVE QUEUE TAB`).
+  - Right bolted-on **Queue & Playlists Rack** with `DotGothic16` track indices, warm-amber active track glow, and animated 4-bar dot-matrix equalizer.
+- **Core Playback & Tab Routing Fixes (`background.js`, `content.js`, `player.js`):**
+  - Fixed `PLAYER_TOGGLE` when routing to a tab with no `<video>` (e.g., YouTube Home) so it loads and plays the active queued song immediately.
+  - Added `SET_PLAYBACK_RATE` and fixed `SEEK_VIDEO` + waveform scrubbing.
+  - Expanded automated test suite to **32 test cases** (`tests/run-tests.mjs`).
+
 ## [1.0.3] — 2026-12-08
 ### UI/UX & Live Sync Fixes
 - **Screenshot-Inspired Matte Turntable + Frosted Glass Dock (`player.html`, `player.css`, `player.js`):** Darker obsidian turntable chassis (`#0f0f11` / `#17171a`), brushed metallic grooved platter with strobe rim, interactive S-curved tonearm (click the tonearm to Play/Pause!), and a floating frosted-glass transport pill with live `currentTime / remaining` seek bar.
